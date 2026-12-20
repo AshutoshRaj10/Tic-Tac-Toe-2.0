@@ -1,0 +1,28 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 24-tooth white serrated outer edge -->
+    <path
+        android:pathData="M88.56,54.00 L85.32,58.11 L87.38,62.94 L83.17,66.07 L83.91,71.28 L79.00,73.17 L78.38,78.38 L73.17,79.00 L71.28,83.91 L66.07,83.17 L62.94,87.38 L58.11,85.32 L54.00,88.56 L49.89,85.32 L45.06,87.38 L41.93,83.17 L36.72,83.91 L34.83,79.00 L29.62,78.38 L29.00,73.17 L24.09,71.28 L24.83,66.07 L20.62,62.94 L22.68,58.11 L19.44,54.00 L22.68,49.89 L20.62,45.06 L24.83,41.93 L24.09,36.72 L29.00,34.83 L29.62,29.62 L34.83,29.00 L36.72,24.09 L41.93,24.83 L45.06,20.62 L49.89,22.68 L54.00,19.44 L58.11,22.68 L62.94,20.62 L66.07,24.83 L71.28,24.09 L73.17,29.00 L78.38,29.62 L79.00,34.83 L83.91,36.72 L83.17,41.93 L87.38,45.06 L85.32,49.89 Z"
+        android:strokeWidth="2.4"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+
+    <!-- Inner white circle ring -->
+    <path
+        android:pathData="M54,27.36 A26.64,26.64 0 1,0 54,80.64 A26.64,26.64 0 1,0 54,27.36 Z"
+        android:strokeWidth="4.0"
+        android:strokeColor="#FFFFFF"
+        android:fillColor="#00000000" />
+
+    <!-- Sky Blue X -->
+    <path
+        android:pathData="M41.76,41.76 L66.24,66.24 M66.24,41.76 L41.76,66.24"
+        android:strokeWidth="6.1"
+        android:strokeColor="#4FC3F7"
+        android:strokeLineCap="round" />
+</vector>
