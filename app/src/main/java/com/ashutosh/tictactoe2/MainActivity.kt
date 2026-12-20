@@ -2,6 +2,7 @@ package com.ashutosh.tictactoe2
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
@@ -120,10 +121,80 @@ enum class AppScreen {
 @Composable
 fun TicTacToe2Root() {
     var currentScreen by remember { mutableStateOf(AppScreen.SPLASH) }
+    var showExitDialog by remember { mutableStateOf(false) }
     var selectedTimeControl by remember { mutableStateOf(TimeControl.RAPID_10) }
     var startingPlayer by remember { mutableStateOf(Player.X) }
     var playerXName by remember { mutableStateOf("Player 1") }
     var playerOName by remember { mutableStateOf("Player 2") }
+
+    BackHandler(enabled = currentScreen == AppScreen.NEW_GAME || currentScreen == AppScreen.GAME) {
+        when (currentScreen) {
+            AppScreen.GAME -> showExitDialog = true
+            AppScreen.NEW_GAME -> currentScreen = AppScreen.HOME
+            else -> Unit
+        }
+    }
+
+    if (showExitDialog) {
+        Dialog(onDismissRequest = { showExitDialog = false }) {
+            Column(
+                modifier = Modifier
+                    .width(260.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xFF252320))
+                    .padding(horizontal = 20.dp, vertical = 18.dp)
+            ) {
+                Text(
+                    text = "Leave Game?",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF43403B))
+                            .clickable { showExitDialog = false }
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF3E84AD))
+                            .clickable {
+                                showExitDialog = false
+                                currentScreen = AppScreen.NEW_GAME
+                            }
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Yes",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
+    }
 
     AnimatedContent(
         targetState = currentScreen,
@@ -178,7 +249,7 @@ fun TicTacToe2Root() {
                 startingPlayer = startingPlayer,
                 playerXName = playerXName.ifBlank { "Player 1" },
                 playerOName = playerOName.ifBlank { "Player 2" },
-                onExitToMenu = { currentScreen = AppScreen.NEW_GAME }
+                onExitToMenu = { showExitDialog = true }
             )
         }
     }
