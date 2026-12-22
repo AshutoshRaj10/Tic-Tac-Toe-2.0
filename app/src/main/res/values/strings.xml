@@ -1,3 +1,53 @@
 <resources>
     <string name="app_name">Tic Tac Toe 2.0</string>
+    <string name="app_title_caps">TIC-TAC-TOE 2.0</string>
+    <string name="pass_and_play">Pass and Play</string>
+
+    <string name="new_game">New Game</string>
+    <string name="start_game">Start Game</string>
+    <string name="start_with">Start With</string>
+    <string name="default_player_1">Player 1</string>
+    <string name="default_player_2">Player 2</string>
+    <string name="time_blitz">Blitz</string>
+    <string name="time_rapid">Rapid</string>
+    <string name="time_casual">Casual</string>
+
+    <string name="leave_game_title">Leave Game?</string>
+    <string name="leave_game_message">Your current match progress will be lost.</string>
+    <string name="clear_board_title">Clear Board?</string>
+    <string name="clear_board_message">Start a fresh match with the same players and timer.</string>
+    <string name="action_yes">Yes</string>
+    <string name="action_no">No</string>
+
+    <string name="status_review">Review</string>
+    <string name="status_free_move">Free move</string>
+    <string name="status_draw">It\'s a Draw!</string>
+    <string name="status_wins_format">%1$s Wins!</string>
+    <string name="status_wins_on_time_format">%1$s wins on time!</string>
+    <string name="status_wins_on_time_title">Time\'s Up — %1$s Wins!</string>
+    <string name="boxes_count_format">Boxes: %1$d</string>
+
+    <string name="action_new">New</string>
+    <string name="action_back">Back</string>
+    <string name="action_forward">Forward</string>
+    <string name="action_replay">Replay</string>
+
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_close_dialog">Close dialog</string>
+    <string name="cd_swap_names">Swap player names</string>
+    <string name="cd_expand_time_controls">Expand time controls</string>
+    <string name="cd_collapse_time_controls">Collapse time controls</string>
+    <string name="cd_new_game">Start a new game</string>
+    <string name="cd_previous_move">Previous move</string>
+    <string name="cd_next_move">Next move</string>
+    <string name="cd_show_result">Show game result</string>
+    <string name="cd_player_name_format">Player %1$s name</string>
+    <string name="cd_start_with_format">Start with %1$s</string>
+    <string name="cd_cell_empty_format">Board %1$d, cell %2$d, empty</string>
+    <string name="cd_cell_taken_format">Board %1$d, cell %2$d, %3$s</string>
+    <string name="cd_board_won_format">Board %1$d won by %2$s</string>
+    <string name="cd_board_draw_format">Board %1$d drawn</string>
+    <string name="cd_active_turn_format">%1$s active turn</string>
+    <string name="cd_player_clock_format">%1$s remaining time %2$s</string>
+    <string name="cd_time_option_format">%1$s, %2$s</string>
 </resources>
