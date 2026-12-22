@@ -52,6 +52,7 @@ data class GameState(
 
     fun isBoardPlayable(bigIndex: Int): Boolean {
         if (gameResult != GameResult.IN_PROGRESS) return false
+        if (bigIndex !in boards.indices) return false
         if (boards[bigIndex].status.isFinished()) return false
         return activeBigBoardIndex == null || activeBigBoardIndex == bigIndex
     }
@@ -59,7 +60,7 @@ data class GameState(
 
 object GameEngine {
 
-    private val winningLines = listOf(
+    private val winningLines: List<List<Int>> = listOf(
         listOf(0, 1, 2), listOf(3, 4, 5), listOf(6, 7, 8),
         listOf(0, 3, 6), listOf(1, 4, 7), listOf(2, 5, 8),
         listOf(0, 4, 8), listOf(2, 4, 6)
@@ -71,6 +72,7 @@ object GameEngine {
 
     fun makeMove(state: GameState, bigIndex: Int, smallIndex: Int): GameState {
         if (!state.isBoardPlayable(bigIndex)) return state
+        if (smallIndex !in 0..8) return state
         val targetBoard = state.boards[bigIndex]
         if (targetBoard.cells[smallIndex] != null) return state
 
@@ -102,6 +104,41 @@ object GameEngine {
         )
     }
 
+    /**
+     * Reconstructs the full history of GameStates from an ordered list of encoded moves
+     * (each move stored as bigIndex * 9 + smallIndex). Useful for compact state restoration.
+     */
+    fun replayHistory(startingPlayer: Player, encodedMoves: List<Int>): List<GameState> {
+        val states = mutableListOf(newGame(startingPlayer))
+        var current = states.last()
+        for (encoded in encodedMoves) {
+            if (encoded !in 0..80) continue
+            val bigIndex = encoded / 9
+            val smallIndex = encoded % 9
+            val next = makeMove(current, bigIndex, smallIndex)
+            if (next != current) {
+                states.add(next)
+                current = next
+            }
+        }
+        return states
+    }
+
+    /**
+     * Returns the 3 winning big-board indices if a player won by 3-in-a-row, or null otherwise.
+     */
+    fun findWinningLine(boards: List<SmallBoard>): List<Int>? {
+        for (line in winningLines) {
+            val a = boards[line[0]].status
+            val b = boards[line[1]].status
+            val c = boards[line[2]].status
+            if ((a == BoardStatus.WON_X || a == BoardStatus.WON_O) && a == b && b == c) {
+                return line
+            }
+        }
+        return null
+    }
+
     private fun evaluateSmallBoard(cells: List<Player?>): BoardStatus {
         for (line in winningLines) {
             val a = cells[line[0]]
@@ -115,15 +152,12 @@ object GameEngine {
     }
 
     private fun evaluateGameResult(boards: List<SmallBoard>): GameResult {
-        for (line in winningLines) {
-            val a = boards[line[0]].status
-            val b = boards[line[1]].status
-            val c = boards[line[2]].status
-            if (a == BoardStatus.WON_X && b == BoardStatus.WON_X && c == BoardStatus.WON_X) {
-                return GameResult.WON_X
-            }
-            if (a == BoardStatus.WON_O && b == BoardStatus.WON_O && c == BoardStatus.WON_O) {
-                return GameResult.WON_O
+        val winningLine = findWinningLine(boards)
+        if (winningLine != null) {
+            return if (boards[winningLine[0]].status == BoardStatus.WON_X) {
+                GameResult.WON_X
+            } else {
+                GameResult.WON_O
             }
         }
 
