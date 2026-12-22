@@ -1,10 +1,12 @@
 package com.ashutosh.tictactoe2
 
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -18,21 +20,58 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
-import androidx.compose.runtime.*
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -51,28 +90,39 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.ashutosh.tictactoe2.ui.theme.TicTacToe20Theme
-import java.util.Locale
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.time.Duration.Companion.milliseconds
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,7 +136,7 @@ class MainActivity : ComponentActivity() {
             TicTacToe20Theme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = BgDark
+                    color = SplashBaseColor
                 ) {
                     TicTacToe2Root()
                 }
@@ -95,13 +145,22 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-// Chess.com-inspired dark palette + your X/O colors
-private val BgDark = Color(0xFF302E2B)
+// Chess.com-inspired dark palette + high-contrast X/O colors
+private val SplashBaseColor = Color(0xFF0B1214) // Matches themes.xml windowBackground & BgGradient top
 private val CardDark = Color(0xFF262421)
 private val CardElevated = Color(0xFF3D3B37)
+private val DialogSurface = Color(0xFF252320)
+private val SecondaryButtonBg = Color(0xFF45423E)
 private val GreenAccent = Color(0xFF3A7CA5)
 private val XColor = Color(0xFF4FC3F7)
 private val OColor = Color(0xFFFF8A65)
+// High-contrast variants when rendered on solid white badges/chips
+private val XOnLightColor = Color(0xFF0277BD)
+private val OOnLightColor = Color(0xFFD84315)
+private val LowTimeBg = Color(0xFF8E2424)
+private val LowTimeBorder = Color(0xFFFF8A80)
+private val MutedText = Color(0xFFC2BFB9)
+private val NeutralDrawColor = Color(0xFFB5B2AC)
 private val BgGradient = Brush.verticalGradient(
     colors = listOf(
         Color(0xFF0B1214), // Very dark slate-black top
@@ -113,87 +172,61 @@ private val BgGradient = Brush.verticalGradient(
 private val GlassColor = Color.White.copy(alpha = 0.07f)
 private val GlassBorderColor = Color.White.copy(alpha = 0.16f)
 
+private const val MAX_CONTENT_WIDTH_DP = 560
+private const val LOW_TIME_THRESHOLD_SECONDS = 30
 
 enum class AppScreen {
-    SPLASH, HOME, NEW_GAME, GAME
+    SPLASH, HOME, TUTORIAL, NEW_GAME, GAME
 }
 
 @Composable
 fun TicTacToe2Root() {
-    var currentScreen by remember { mutableStateOf(AppScreen.SPLASH) }
-    var showExitDialog by remember { mutableStateOf(false) }
-    var selectedTimeControl by remember { mutableStateOf(TimeControl.RAPID_10) }
-    var startingPlayer by remember { mutableStateOf(Player.X) }
-    var playerXName by remember { mutableStateOf("Player 1") }
-    var playerOName by remember { mutableStateOf("Player 2") }
+    var currentScreenName by rememberSaveable { mutableStateOf(AppScreen.SPLASH.name) }
+    val currentScreen = remember(currentScreenName) {
+        runCatching { AppScreen.valueOf(currentScreenName) }.getOrDefault(AppScreen.HOME)
+    }
+    fun navigateTo(screen: AppScreen) {
+        currentScreenName = screen.name
+    }
 
-    BackHandler(enabled = currentScreen == AppScreen.NEW_GAME || currentScreen == AppScreen.GAME) {
+    var showExitDialog by rememberSaveable { mutableStateOf(false) }
+    var selectedTimeControlName by rememberSaveable { mutableStateOf(TimeControl.RAPID_10.name) }
+    val selectedTimeControl = remember(selectedTimeControlName) {
+        runCatching { TimeControl.valueOf(selectedTimeControlName) }.getOrDefault(TimeControl.RAPID_10)
+    }
+    var startingPlayerName by rememberSaveable { mutableStateOf(Player.X.name) }
+    val startingPlayer = remember(startingPlayerName) {
+        runCatching { Player.valueOf(startingPlayerName) }.getOrDefault(Player.X)
+    }
+    val defaultPlayer1 = stringResource(R.string.default_player_1)
+    val defaultPlayer2 = stringResource(R.string.default_player_2)
+    var playerXName by rememberSaveable { mutableStateOf(defaultPlayer1) }
+    var playerOName by rememberSaveable { mutableStateOf(defaultPlayer2) }
+
+    BackHandler(
+        enabled = currentScreen == AppScreen.TUTORIAL ||
+            currentScreen == AppScreen.NEW_GAME ||
+            currentScreen == AppScreen.GAME
+    ) {
         when (currentScreen) {
             AppScreen.GAME -> showExitDialog = true
-            AppScreen.NEW_GAME -> currentScreen = AppScreen.HOME
+            AppScreen.NEW_GAME, AppScreen.TUTORIAL -> navigateTo(AppScreen.HOME)
             else -> Unit
         }
     }
 
     if (showExitDialog) {
-        Dialog(onDismissRequest = { showExitDialog = false }) {
-            Column(
-                modifier = Modifier
-                    .width(260.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xFF252320))
-                    .padding(horizontal = 20.dp, vertical = 18.dp)
-            ) {
-                Text(
-                    text = "Leave Game?",
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF43403B))
-                            .clickable { showExitDialog = false }
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "No",
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF3E84AD))
-                            .clickable {
-                                showExitDialog = false
-                                currentScreen = AppScreen.NEW_GAME
-                            }
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Yes",
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
+        ConfirmActionDialog(
+            title = stringResource(R.string.leave_game_title),
+            message = stringResource(R.string.leave_game_message),
+            confirmText = stringResource(R.string.action_yes),
+            dismissText = stringResource(R.string.action_no),
+            onDismiss = { showExitDialog = false },
+            onConfirm = {
+                showExitDialog = false
+                navigateTo(AppScreen.NEW_GAME)
             }
-        }
+        )
     }
 
     AnimatedContent(
@@ -202,31 +235,34 @@ fun TicTacToe2Root() {
             if (initialState == AppScreen.SPLASH && targetState == AppScreen.HOME) {
                 EnterTransition.None togetherWith ExitTransition.None
             } else if (targetState.ordinal > initialState.ordinal) {
-                // Forward navigation (e.g., Home -> Pass and Play): slide right-to-left
                 (slideInHorizontally(tween(320)) { width -> width } + fadeIn(tween(220))) togetherWith
-                        (slideOutHorizontally(tween(320)) { width -> -width / 3 } + fadeOut(tween(180)))
+                    (slideOutHorizontally(tween(320)) { width -> -width / 3 } + fadeOut(tween(180)))
             } else {
-                // Back navigation (e.g., New Game -> Home): slide left-to-right
                 (slideInHorizontally(tween(320)) { width -> -width / 3 } + fadeIn(tween(220))) togetherWith
-                        (slideOutHorizontally(tween(320)) { width -> width } + fadeOut(tween(180)))
+                    (slideOutHorizontally(tween(320)) { width -> width } + fadeOut(tween(180)))
             }
         },
         label = "screenTransition"
     ) { screen ->
         when (screen) {
             AppScreen.SPLASH -> SplashScreen(
-                onFinished = { currentScreen = AppScreen.HOME }
+                onFinished = { navigateTo(AppScreen.HOME) }
             )
 
             AppScreen.HOME -> HomeScreen(
-                onPassAndPlayClick = { currentScreen = AppScreen.NEW_GAME }
+                onPassAndPlayClick = { navigateTo(AppScreen.NEW_GAME) },
+                onTutorialClick = { navigateTo(AppScreen.TUTORIAL) }
+            )
+
+            AppScreen.TUTORIAL -> TutorialScreen(
+                onBackClick = { navigateTo(AppScreen.HOME) }
             )
 
             AppScreen.NEW_GAME -> NewGameScreen(
                 selectedTimeControl = selectedTimeControl,
-                onTimeControlChange = { selectedTimeControl = it },
+                onTimeControlChange = { selectedTimeControlName = it.name },
                 startingPlayer = startingPlayer,
-                onStartingPlayerChange = { startingPlayer = it },
+                onStartingPlayerChange = { startingPlayerName = it.name },
                 playerXName = playerXName,
                 playerOName = playerOName,
                 onPlayerXNameChange = { playerXName = it.take(20) },
@@ -236,25 +272,101 @@ fun TicTacToe2Root() {
                     playerXName = playerOName
                     playerOName = temp
                 },
-                onBackClick = { currentScreen = AppScreen.HOME },
+                onBackClick = { navigateTo(AppScreen.HOME) },
                 onStartGameClick = {
-                    if (playerXName.isBlank()) playerXName = "Player 1"
-                    if (playerOName.isBlank()) playerOName = "Player 2"
-                    currentScreen = AppScreen.GAME
+                    if (playerXName.isBlank()) playerXName = defaultPlayer1
+                    if (playerOName.isBlank()) playerOName = defaultPlayer2
+                    navigateTo(AppScreen.GAME)
                 }
             )
 
             AppScreen.GAME -> GameScreen(
                 timeControl = selectedTimeControl,
                 startingPlayer = startingPlayer,
-                playerXName = playerXName.ifBlank { "Player 1" },
-                playerOName = playerOName.ifBlank { "Player 2" },
+                playerXName = playerXName.ifBlank { defaultPlayer1 },
+                playerOName = playerOName.ifBlank { defaultPlayer2 },
                 onExitToMenu = { showExitDialog = true }
             )
         }
     }
 }
 
+@Composable
+private fun ConfirmActionDialog(
+    title: String,
+    message: String,
+    confirmText: String,
+    dismissText: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .widthIn(min = 260.dp, max = 380.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(DialogSurface)
+                .border(0.5.dp, GlassBorderColor, RoundedCornerShape(20.dp))
+                .padding(horizontal = 20.dp, vertical = 20.dp)
+        ) {
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = message,
+                color = MutedText,
+                fontSize = 14.sp,
+                lineHeight = 20.sp
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+            ) {
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = SecondaryButtonBg,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text(
+                        text = dismissText,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Button(
+                    onClick = onConfirm,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = GreenAccent,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text(
+                        text = confirmText,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
 
 /**
  * Custom-drawn serrated X-circle logo and tire that cross-fade mid-spin.
@@ -370,14 +482,13 @@ fun LogoTireMark(
 fun SplashScreen(onFinished: () -> Unit) {
     val tireRotation = remember { Animatable(0f) }
     val tireAlpha = remember { Animatable(0f) }
-    val staticLogoAlpha = remember { Animatable(1f) }  // Cleanly hides static logo while tire spins
-    val gradientAlpha = remember { Animatable(0f) }    // 0f = solid #21201D, 1f = full BgGradient
-    val logoSize = remember { Animatable(192f) }       // Locked at system splash icon size during spin
-    val moveToTop = remember { Animatable(0f) }        // 0f = true screen center, 1f = top of HomeScreen
-    val homeUiAlpha = remember { Animatable(0f) }      // Fades in "Pass and Play" at the end
+    val staticLogoAlpha = remember { Animatable(1f) }
+    val gradientAlpha = remember { Animatable(0f) }
+    val logoSize = remember { Animatable(192f) }
+    val moveToTop = remember { Animatable(0f) }
+    val homeUiAlpha = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
-        // 1. Fade solid #21201D -> BgGradient while spinning & cross-fading Logo -> Tire
         launch {
             gradientAlpha.animateTo(
                 targetValue = 1f,
@@ -394,11 +505,9 @@ fun SplashScreen(onFinished: () -> Unit) {
             targetValue = 1f,
             animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)
         )
-        // Hide the static logo underneath once the tire is fully visible (no white teeth peeking!)
         staticLogoAlpha.snapTo(0f)
         delay(620.milliseconds)
 
-        // 2. Bring static logo back underneath, then cross-fade Tire out cleanly
         staticLogoAlpha.snapTo(1f)
         tireAlpha.animateTo(
             targetValue = 0f,
@@ -406,7 +515,6 @@ fun SplashScreen(onFinished: () -> Unit) {
         )
         delay(80.milliseconds)
 
-        // 3. Glide logo up to HomeScreen's top-middle spot & shrink to 44.dp
         launch {
             moveToTop.animateTo(
                 targetValue = 1f,
@@ -428,13 +536,12 @@ fun SplashScreen(onFinished: () -> Unit) {
         onFinished()
     }
 
-    // Outer Box ignores system bars so the starting center matches Android's system splash pixel-for-pixel
+    // Outer Box matches themes.xml #0B1214 so there is zero color flash on launch
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF21201D))
+            .background(SplashBaseColor)
     ) {
-        // Smoothly fades BgGradient in over #21201D
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -444,11 +551,10 @@ fun SplashScreen(onFinished: () -> Unit) {
 
         val currentSize = logoSize.value.dp
         val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        val startY = (maxHeight - currentSize) / 2f          // Exact center of full screen
-        val endY = statusBarTop + 20.dp                      // Exact top position on HomeScreen
+        val startY = (maxHeight - currentSize) / 2f
+        val endY = statusBarTop + 20.dp
         val currentY = startY + (endY - startY) * moveToTop.value
 
-        // Animated Logo -> Clean Spinning Tire -> Logo -> Top-Center
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -470,292 +576,152 @@ fun SplashScreen(onFinished: () -> Unit) {
             )
         }
 
-        // Exact match to HomeScreen Title + 3 Full-Width Frosted Glass Bars
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = homeUiAlpha.value },
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(top = 20.dp + 44.dp + 14.dp), // Clears the gliding 44.dp logo
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = "TIC-TAC-TOE 2.0",
-                    color = Color.White,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.5.sp
-                )
-            }
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            val bandHeight = 88.dp
-
-            // Bar 1: Play Online (Coming Soon)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(bandHeight)
-                    .background(GlassColor)
-                    .border(width = 0.5.dp, color = GlassBorderColor)
-                    .padding(horizontal = 24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Button(
-                    onClick = {},
-                    enabled = false,
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = GreenAccent,
-                        disabledContainerColor = GreenAccent,
-                        disabledContentColor = Color.White
-                    )
-                ) {
-                    Text(
-                        text = buildAnnotatedString {
-                            withStyle(SpanStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold)) { append("Play Online ") }
-                            withStyle(SpanStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium)) { append("(Coming Soon)") }
-                        },
-                        maxLines = 1
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // Bar 2: Room Code (Coming Soon)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(bandHeight)
-                    .background(GlassColor)
-                    .border(width = 0.5.dp, color = GlassBorderColor)
-                    .padding(horizontal = 24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Button(
-                    onClick = {},
-                    enabled = false,
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = GreenAccent,
-                        disabledContainerColor = GreenAccent,
-                        disabledContentColor = Color.White
-                    )
-                ) {
-                    Text(
-                        text = buildAnnotatedString {
-                            withStyle(SpanStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold)) { append("Room Code ") }
-                            withStyle(SpanStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium)) { append("(Coming Soon)") }
-                        },
-                        maxLines = 1
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // Bar 3: Pass and Play
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(bandHeight + navBarBottom)
-                    .background(GlassColor)
-                    .border(width = 0.5.dp, color = GlassBorderColor)
-                    .padding(bottom = navBarBottom)
-                    .padding(horizontal = 24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Button(
-                    onClick = {},
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = GreenAccent)
-                ) {
-                    Text(
-                        text = "Pass and Play",
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
+        // Reuses exact same layout as HomeScreen (no duplication)
+        HomeContent(
+            showHeaderLogo = false,
+            interactive = false,
+            onPassAndPlayClick = {},
+            onTutorialClick = {},
+            modifier = Modifier.graphicsLayer { alpha = homeUiAlpha.value }
+        )
     }
 }
 
-
 @Composable
 fun HomeScreen(
-    onPassAndPlayClick: () -> Unit
+    onPassAndPlayClick: () -> Unit,
+    onTutorialClick: () -> Unit = {}
 ) {
-    // True frosted-glass effect over the dark BgGradient (no black box look)
-    val glassColor = Color.White.copy(alpha = 0.07f)
-    val glassBorderColor = Color.White.copy(alpha = 0.16f)
-
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(BgGradient)
     ) {
+        HomeContent(
+            showHeaderLogo = true,
+            interactive = true,
+            onPassAndPlayClick = onPassAndPlayClick,
+            onTutorialClick = onTutorialClick
+        )
+    }
+}
+
+@Composable
+private fun HomeContent(
+    showHeaderLogo: Boolean,
+    interactive: Boolean,
+    onPassAndPlayClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onTutorialClick: () -> Unit = {}
+) {
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val scrollState = rememberScrollState()
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .then(if (interactive) Modifier.verticalScroll(scrollState) else Modifier),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // --- Top Section: Logo + Title ---
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(top = 20.dp, start = 16.dp, end = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // --- Top Section: Logo + Title ---
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(top = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+            if (showHeaderLogo) {
                 LogoTireMark(
                     size = 44.dp,
                     rotationDegrees = 0f,
                     tireAlpha = 0f
                 )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Text(
-                    text = "TIC-TAC-TOE 2.0",
-                    color = Color.White,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.5.sp
-                )
+            } else {
+                Spacer(modifier = Modifier.size(44.dp))
             }
 
-            // Pushes the 3 equal full-width glass bars down to the bottom
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // --- Bottom Section: 3 Full-Width Frosted Glass Bars ---
-            val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            val bandHeight = 88.dp
+            Text(
+                text = stringResource(R.string.app_title_caps),
+                color = Color.White,
+                fontSize = 26.sp,
+                lineHeight = 32.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.5.sp,
+                textAlign = TextAlign.Center
+            )
+        }
 
-            // Bar 1: Play Online (Coming Soon) — Full width edge-to-edge
-            Box(
+        Spacer(modifier = Modifier.weight(1f, fill = true).heightIn(min = 24.dp))
+
+        // --- Bottom Section: Frosted Glass Bar (Tutorial + Pass and Play) ---
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 88.dp + navBarBottom)
+                .background(GlassColor)
+                .border(width = 0.5.dp, color = GlassBorderColor)
+                .padding(
+                    start = 24.dp,
+                    end = 24.dp,
+                    top = 14.dp,
+                    bottom = 14.dp + navBarBottom
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(bandHeight)
-                    .background(glassColor)
-                    .border(
-                        width = 0.5.dp,
-                        color = glassBorderColor
-                    )
-                    .padding(horizontal = 24.dp),
-                contentAlignment = Alignment.Center
+                    .widthIn(max = MAX_CONTENT_WIDTH_DP.dp)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Button(
-                    onClick = {},
-                    enabled = false,
+                    onClick = onTutorialClick,
+                    enabled = interactive,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp),
+                        .heightIn(min = 56.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = GreenAccent,
-                        disabledContainerColor = GreenAccent, // Exact same blue as Pass and Play
+                        contentColor = Color.White,
+                        disabledContainerColor = GreenAccent,
                         disabledContentColor = Color.White
                     )
                 ) {
                     Text(
-                        text = buildAnnotatedString {
-                            withStyle(SpanStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold)) {
-                                append("Play Online ")
-                            }
-                            withStyle(SpanStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium)) {
-                                append("(Coming Soon)")
-                            }
-                        },
-                        maxLines = 1
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // Bar 2: Room Code (Coming Soon) — Full width edge-to-edge
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(bandHeight)
-                    .background(glassColor)
-                    .border(
-                        width = 0.5.dp,
-                        color = glassBorderColor
-                    )
-                    .padding(horizontal = 24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Button(
-                    onClick = {},
-                    enabled = false,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = GreenAccent,
-                        disabledContainerColor = GreenAccent, // Exact same blue as Pass and Play
-                        disabledContentColor = Color.White
-                    )
-                ) {
-                    Text(
-                        text = buildAnnotatedString {
-                            withStyle(SpanStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold)) {
-                                append("Room Code ")
-                            }
-                            withStyle(SpanStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium)) {
-                                append("(Coming Soon)")
-                            }
-                        },
-                        maxLines = 1
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // Bar 3: Pass and Play — Full width, extends all the way to the very bottom edge
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(bandHeight + navBarBottom)
-                    .background(glassColor)
-                    .border(
-                        width = 0.5.dp,
-                        color = glassBorderColor
-                    )
-                    .padding(bottom = navBarBottom)
-                    .padding(horizontal = 24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Button(
-                    onClick = onPassAndPlayClick,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = GreenAccent)
-                ) {
-                    Text(
-                        text = "Pass and Play",
+                        text = "Tutorial",
                         color = Color.White,
                         fontSize = 18.sp,
+                        lineHeight = 22.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                Button(
+                    onClick = onPassAndPlayClick,
+                    enabled = interactive,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = GreenAccent,
+                        contentColor = Color.White,
+                        disabledContainerColor = GreenAccent,
+                        disabledContentColor = Color.White
+                    )
+                ) {
+                    Text(
+                        text = stringResource(R.string.pass_and_play),
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
                     )
                 }
             }
@@ -763,7 +729,112 @@ fun HomeScreen(
     }
 }
 
+@Composable
+private fun TutorialScreen(onBackClick: () -> Unit) {
+    val cdBack = stringResource(R.string.cd_back)
+    val scrollState = rememberScrollState()
 
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(BgGradient)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = MAX_CONTENT_WIDTH_DP.dp)
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = onBackClick,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    ThickBackArrow(contentDescription = cdBack)
+                }
+                Text(
+                    text = "Tutorial",
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 48.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Text(
+                text = "How to play Ultimate Tic-Tac-Toe",
+                color = Color.White,
+                fontSize = 24.sp,
+                lineHeight = 30.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                text = "The game is made up of nine mini-boards arranged in a larger board.",
+                color = MutedText,
+                fontSize = 15.sp,
+                lineHeight = 22.sp
+            )
+
+            TutorialRule(
+                title = "Win a mini-board",
+                description = "Get three of your marks in a row in a mini-board to claim it."
+            )
+            TutorialRule(
+                title = "Your move sets the next board",
+                description = "The cell you choose sends your opponent to the mini-board in the same position."
+            )
+            TutorialRule(
+                title = "Look for a free move",
+                description = "If the target mini-board is already complete, your opponent may play in any unfinished board."
+            )
+            TutorialRule(
+                title = "Win the whole match",
+                description = "Claim three mini-boards in a row. If every board is complete first, the player with more claimed boards wins."
+            )
+        }
+    }
+}
+
+@Composable
+private fun TutorialRule(title: String, description: String) {
+    val cardShape = RoundedCornerShape(14.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(GlassColor)
+            .border(0.5.dp, GlassBorderColor, cardShape)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = title,
+            color = Color.White,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = description,
+            color = MutedText,
+            fontSize = 14.sp,
+            lineHeight = 20.sp
+        )
+    }
+}
 
 @Composable
 fun NewGameScreen(
@@ -779,216 +850,279 @@ fun NewGameScreen(
     onBackClick: () -> Unit,
     onStartGameClick: () -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val cardShape = RoundedCornerShape(14.dp)
+    val scrollState = rememberScrollState()
+    val cdExpand = stringResource(R.string.cd_expand_time_controls)
+    val cdCollapse = stringResource(R.string.cd_collapse_time_controls)
+    val cdBack = stringResource(R.string.cd_back)
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(BgGradient)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(16.dp)
+            .imePadding(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        // Header with Back Arrow
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = onBackClick) {
-                ThickBackArrow()
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            Text(
-                text = "New Game",
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.weight(1.4f))
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // Expandable Time Control Dropdown (Chess.com style)
-        Row(
+        Column(
             modifier = Modifier
+                .widthIn(max = MAX_CONTENT_WIDTH_DP.dp)
                 .fillMaxWidth()
-                .clip(cardShape)
-                .background(GlassColor)
-                .border(0.5.dp, GlassBorderColor, cardShape)
-                .clickable { expanded = !expanded }
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .verticalScroll(scrollState)
+                .padding(16.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                when (selectedTimeControl.category) {
-                    "Blitz" -> BlitzIcon()
-                    "Rapid" -> RapidIcon()
-                    else -> Text(text = "∞", fontSize = 18.sp)
+            // Header with Back Arrow
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = onBackClick,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    ThickBackArrow(contentDescription = cdBack)
                 }
                 Text(
-                    text = selectedTimeControl.label,
+                    text = stringResource(R.string.new_game),
                     color = Color.White,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "(${selectedTimeControl.category})",
-                    color = Color(0xFFB5B2AC),
-                    fontSize = 13.sp
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 48.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            Text(
-                text = if (expanded) "▲" else "▼",
-                color = Color(0xFFB5B2AC),
-                fontSize = 14.sp
-            )
-        }
 
-        AnimatedVisibility(
-            visible = expanded,
-            enter = expandVertically(
-                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)
-            ) + fadeIn(animationSpec = tween(150)),
-            exit = shrinkVertically(
-                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)
-            ) + fadeOut(animationSpec = tween(120))
-        ) {
-            Column(
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Expandable Time Control Dropdown (Chess.com style)
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .heightIn(min = 56.dp)
+                    .clip(cardShape)
                     .background(GlassColor)
-                    .border(0.5.dp, GlassBorderColor, RoundedCornerShape(14.dp))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .border(0.5.dp, GlassBorderColor, cardShape)
+                    .clickable(role = Role.Button) { expanded = !expanded }
+                    .semantics {
+                        stateDescription = if (expanded) cdCollapse else cdExpand
+                    }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                TimeCategoryRow(
-                    title = "Blitz",
-                    icon = { BlitzIcon() },
-                    options = listOf(TimeControl.BLITZ_5, TimeControl.BLITZ_5_5),
-                    selected = selectedTimeControl,
-                    onSelect = {
-                        onTimeControlChange(it)
-                        expanded = false
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    when (selectedTimeControl.category) {
+                        "Blitz" -> BlitzIcon()
+                        "Rapid" -> RapidIcon()
+                        else -> Text(text = "∞", color = Color.White, fontSize = 18.sp)
                     }
-                )
-                TimeCategoryRow(
-                    title = "Rapid",
-                    icon = { RapidIcon() },
-                    options = listOf(TimeControl.RAPID_10, TimeControl.RAPID_10_10),
-                    selected = selectedTimeControl,
-                    onSelect = {
-                        onTimeControlChange(it)
-                        expanded = false
-                    }
-                )
-                TimeCategoryRow(
-                    title = "∞ Casual",
-                    options = listOf(TimeControl.NO_TIMER),
-                    selected = selectedTimeControl,
-                    onSelect = {
-                        onTimeControlChange(it)
-                        expanded = false
-                    }
+                    Text(
+                        text = selectedTimeControl.label,
+                        color = Color.White,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "(${localizedCategoryLabel(selectedTimeControl.category)})",
+                        color = MutedText,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    text = if (expanded) "▲" else "▼",
+                    color = MutedText,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(start = 8.dp)
                 )
             }
-        }
 
-        Spacer(modifier = Modifier.height(16.dp))
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(
+                    animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)
+                ) + fadeIn(animationSpec = tween(150)),
+                exit = shrinkVertically(
+                    animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)
+                ) + fadeOut(animationSpec = tween(120))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp)
+                        .clip(cardShape)
+                        .background(GlassColor)
+                        .border(0.5.dp, GlassBorderColor, cardShape)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    TimeCategoryRow(
+                        title = stringResource(R.string.time_blitz),
+                        icon = { BlitzIcon() },
+                        options = listOf(TimeControl.BLITZ_5, TimeControl.BLITZ_5_5),
+                        selected = selectedTimeControl,
+                        onSelect = {
+                            onTimeControlChange(it)
+                            expanded = false
+                        }
+                    )
+                    TimeCategoryRow(
+                        title = stringResource(R.string.time_rapid),
+                        icon = { RapidIcon() },
+                        options = listOf(TimeControl.RAPID_10, TimeControl.RAPID_10_10),
+                        selected = selectedTimeControl,
+                        onSelect = {
+                            onTimeControlChange(it)
+                            expanded = false
+                        }
+                    )
+                    TimeCategoryRow(
+                        title = "∞ ${stringResource(R.string.time_casual)}",
+                        options = listOf(TimeControl.NO_TIMER),
+                        selected = selectedTimeControl,
+                        onSelect = {
+                            onTimeControlChange(it)
+                            expanded = false
+                        }
+                    )
+                }
+            }
 
-        // Player Names Card (X and O with center swap button)
-        PlayerNamesCard(
-            playerXName = playerXName,
-            playerOName = playerOName,
-            onPlayerXNameChange = onPlayerXNameChange,
-            onPlayerONameChange = onPlayerONameChange,
-            onSwapNames = onSwapNames
-        )
+            Spacer(modifier = Modifier.height(16.dp))
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Start With Card
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(cardShape)
-                .background(GlassColor)
-                .border(0.5.dp, GlassBorderColor, cardShape)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "Start With",
-                color = Color.White,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium
+            // Player Names Card (X and O with non-overlapping swap button)
+            PlayerNamesCard(
+                playerXName = playerXName,
+                playerOName = playerOName,
+                onPlayerXNameChange = onPlayerXNameChange,
+                onPlayerONameChange = onPlayerONameChange,
+                onSwapNames = onSwapNames
             )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PlayerToggleChip(
-                    symbol = "X",
-                    textColor = XColor,
-                    selected = startingPlayer == Player.X,
-                    onClick = { onStartingPlayerChange(Player.X) }
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Start With Card
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 60.dp)
+                    .clip(cardShape)
+                    .background(GlassColor)
+                    .border(0.5.dp, GlassBorderColor, cardShape)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.start_with),
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp)
                 )
-                PlayerToggleChip(
-                    symbol = "O",
-                    textColor = OColor,
-                    selected = startingPlayer == Player.O,
-                    onClick = { onStartingPlayerChange(Player.O) }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PlayerToggleChip(
+                        symbol = "X",
+                        selectedColor = XOnLightColor,
+                        unselectedColor = XColor,
+                        selected = startingPlayer == Player.X,
+                        contentDescription = stringResource(R.string.cd_start_with_format, "X"),
+                        onClick = { onStartingPlayerChange(Player.X) }
+                    )
+                    PlayerToggleChip(
+                        symbol = "O",
+                        selectedColor = OOnLightColor,
+                        unselectedColor = OColor,
+                        selected = startingPlayer == Player.O,
+                        contentDescription = stringResource(R.string.cd_start_with_format, "O"),
+                        onClick = { onStartingPlayerChange(Player.O) }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            Button(
+                onClick = onStartGameClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 58.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = GreenAccent)
+            ) {
+                Text(
+                    text = stringResource(R.string.start_game),
+                    color = Color.White,
+                    fontSize = 19.sp,
+                    lineHeight = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
                 )
             }
-        }
 
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Button(
-            onClick = onStartGameClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(58.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = GreenAccent)
-        ) {
-            Text(
-                text = "Start Game",
-                color = Color.White,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Spacer(modifier = Modifier.height(12.dp))
         }
+    }
+}
+
+@Composable
+private fun localizedCategoryLabel(category: String): String {
+    return when (category) {
+        "Blitz" -> stringResource(R.string.time_blitz)
+        "Rapid" -> stringResource(R.string.time_rapid)
+        else -> stringResource(R.string.time_casual)
     }
 }
 
 @Composable
 private fun PlayerToggleChip(
     symbol: String,
-    textColor: Color,
+    selectedColor: Color,
+    unselectedColor: Color,
     selected: Boolean,
+    contentDescription: String,
     onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
-            .size(width = 44.dp, height = 36.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .widthIn(min = 48.dp)
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(10.dp))
             .background(if (selected) Color.White else GlassColor)
             .border(
                 width = if (selected) 1.5.dp else 1.dp,
                 color = if (selected) Color.White else GlassBorderColor,
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(10.dp)
             )
-            .clickable { onClick() },
+            .clickable(onClick = onClick)
+            .semantics {
+                this.role = Role.RadioButton
+                this.selected = selected
+                this.contentDescription = contentDescription
+            }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = symbol,
-            color = textColor,
-            fontSize = 16.sp,
+            color = if (selected) selectedColor else unselectedColor,
+            fontSize = 17.sp,
             fontWeight = FontWeight.ExtraBold
         )
     }
@@ -1004,21 +1138,25 @@ fun PlayerNamesCard(
 ) {
     val focusManager = LocalFocusManager.current
     val cardShape = RoundedCornerShape(14.dp)
+    val defaultPlayer1 = stringResource(R.string.default_player_1)
+    val defaultPlayer2 = stringResource(R.string.default_player_2)
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val cdSwap = stringResource(R.string.cd_swap_names)
 
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
             .background(GlassColor)
             .border(0.5.dp, GlassBorderColor, cardShape),
-        contentAlignment = Alignment.Center
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.weight(1f)) {
             PlayerNameRow(
                 symbol = "X",
                 symbolColor = XColor,
                 name = playerXName,
-                defaultName = "Player 1",
+                defaultName = defaultPlayer1,
                 onNameChange = onPlayerXNameChange
             )
             HorizontalDivider(
@@ -1029,56 +1167,67 @@ fun PlayerNamesCard(
                 symbol = "O",
                 symbolColor = OColor,
                 name = playerOName,
-                defaultName = "Player 2",
+                defaultName = defaultPlayer2,
                 onNameChange = onPlayerONameChange
             )
         }
 
-        // Centered Chess.com-style crossing swap arrows
-        IconButton(
-            onClick = {
-                focusManager.clearFocus()
-                onSwapNames()
-            },
-            modifier = Modifier.size(40.dp)
+        // Dedicated non-overlapping swap button column (48dp touch target)
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Canvas(modifier = Modifier.size(20.dp)) {
-                val w = size.width
-                val h = size.height
-                val stroke = Stroke(width = w * 0.11f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                val color = Color.White.copy(alpha = 0.85f)
+            IconButton(
+                onClick = {
+                    focusManager.clearFocus()
+                    onSwapNames()
+                },
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(0.5.dp, GlassBorderColor, CircleShape)
+                    .semantics { contentDescription = cdSwap }
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .graphicsLayer { scaleX = if (isRtl) -1f else 1f }
+                ) {
+                    val w = size.width
+                    val h = size.height
+                    val stroke = Stroke(width = w * 0.11f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    val color = Color.White.copy(alpha = 0.9f)
 
-                // Bottom-left to top-right crossing path
-                val pathUp = Path().apply {
-                    moveTo(0f, h * 0.78f)
-                    lineTo(w * 0.25f, h * 0.78f)
-                    lineTo(w * 0.68f, h * 0.22f)
-                    lineTo(w * 0.94f, h * 0.22f)
-                }
-                // Top-left to bottom-right crossing path
-                val pathDown = Path().apply {
-                    moveTo(0f, h * 0.22f)
-                    lineTo(w * 0.25f, h * 0.22f)
-                    lineTo(w * 0.68f, h * 0.78f)
-                    lineTo(w * 0.94f, h * 0.78f)
-                }
-                drawPath(pathUp, color = color, style = stroke)
-                drawPath(pathDown, color = color, style = stroke)
+                    val pathUp = Path().apply {
+                        moveTo(0f, h * 0.78f)
+                        lineTo(w * 0.25f, h * 0.78f)
+                        lineTo(w * 0.68f, h * 0.22f)
+                        lineTo(w * 0.94f, h * 0.22f)
+                    }
+                    val pathDown = Path().apply {
+                        moveTo(0f, h * 0.22f)
+                        lineTo(w * 0.25f, h * 0.22f)
+                        lineTo(w * 0.68f, h * 0.78f)
+                        lineTo(w * 0.94f, h * 0.78f)
+                    }
+                    drawPath(pathUp, color = color, style = stroke)
+                    drawPath(pathDown, color = color, style = stroke)
 
-                // Arrowhead top-right
-                val arrowUp = Path().apply {
-                    moveTo(w * 0.78f, h * 0.06f)
-                    lineTo(w * 0.96f, h * 0.22f)
-                    lineTo(w * 0.78f, h * 0.38f)
+                    val arrowUp = Path().apply {
+                        moveTo(w * 0.78f, h * 0.06f)
+                        lineTo(w * 0.96f, h * 0.22f)
+                        lineTo(w * 0.78f, h * 0.38f)
+                    }
+                    val arrowDown = Path().apply {
+                        moveTo(w * 0.78f, h * 0.62f)
+                        lineTo(w * 0.96f, h * 0.78f)
+                        lineTo(w * 0.78f, h * 0.94f)
+                    }
+                    drawPath(arrowUp, color = color, style = stroke)
+                    drawPath(arrowDown, color = color, style = stroke)
                 }
-                // Arrowhead bottom-right
-                val arrowDown = Path().apply {
-                    moveTo(w * 0.78f, h * 0.62f)
-                    lineTo(w * 0.96f, h * 0.78f)
-                    lineTo(w * 0.78f, h * 0.94f)
-                }
-                drawPath(arrowUp, color = color, style = stroke)
-                drawPath(arrowDown, color = color, style = stroke)
             }
         }
     }
@@ -1093,13 +1242,15 @@ private fun PlayerNameRow(
     onNameChange: (String) -> Unit
 ) {
     var hasFocus by remember { mutableStateOf(false) }
+    val cdPlayerName = stringResource(R.string.cd_player_name_format, symbol)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .heightIn(min = 52.dp)
+            .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
             text = symbol,
@@ -1119,9 +1270,28 @@ private fun PlayerNameRow(
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.End
             ),
+            decorationBox = { innerTextField ->
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    if (name.isEmpty()) {
+                        Text(
+                            text = defaultName,
+                            color = MutedText.copy(alpha = 0.6f),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Normal,
+                            textAlign = TextAlign.End,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    innerTextField()
+                }
+            },
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 16.dp)
+                .semantics { contentDescription = cdPlayerName }
                 .onFocusChanged { focusState ->
                     if (hasFocus && !focusState.isFocused && name.isBlank()) {
                         onNameChange(defaultName)
@@ -1151,9 +1321,17 @@ fun TimeCategoryRow(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { option ->
                 val isSelected = option == selected
+                val cdOption = stringResource(R.string.cd_time_option_format, option.label, title)
                 Surface(
                     onClick = { onSelect(option) },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .semantics {
+                            this.role = Role.RadioButton
+                            this.selected = isSelected
+                            this.contentDescription = cdOption
+                        },
                     shape = RoundedCornerShape(10.dp),
                     color = if (isSelected) GreenAccent else GlassColor,
                     border = if (isSelected) null else BorderStroke(0.5.dp, GlassBorderColor)
@@ -1161,35 +1339,21 @@ fun TimeCategoryRow(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 12.dp),
+                            .padding(horizontal = 8.dp, vertical = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = option.label,
                             color = Color.White,
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
             }
         }
     }
-}
-
-fun getWinningLine(bigBoard: List<Player?>): List<Int>? {
-    val patterns = listOf(
-        listOf(0, 1, 2), listOf(3, 4, 5), listOf(6, 7, 8), // Rows
-        listOf(0, 3, 6), listOf(1, 4, 7), listOf(2, 5, 8), // Columns
-        listOf(0, 4, 8), listOf(2, 4, 6)                   // Diagonals
-    )
-    for (pattern in patterns) {
-        val (a, b, c) = pattern
-        if (bigBoard[a] != null && bigBoard[a] == bigBoard[b] && bigBoard[a] == bigBoard[c]) {
-            return pattern
-        }
-    }
-    return null
 }
 
 @Composable
@@ -1206,7 +1370,7 @@ fun WinningSlashOverlay(
             targetValue = 1f,
             animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
         )
-        delay(220.milliseconds) // Brief pause so the user admires the slash before popup appears
+        delay(220.milliseconds)
         onAnimationFinished()
     }
 
@@ -1226,10 +1390,9 @@ fun WinningSlashOverlay(
         val start = centerOf(winningLine.first())
         val end = centerOf(winningLine.last())
 
-        // Slightly extend past the center of the first/last X or O for a cleaner slash
         val dx = end.x - start.x
         val dy = end.y - start.y
-        val len = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+        val len = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
         val ext = minOf(cellW, cellH) * 0.28f
         val extStart = Offset(start.x - (dx / len) * ext, start.y - (dy / len) * ext)
         val extEnd = Offset(end.x + (dx / len) * ext, end.y + (dy / len) * ext)
@@ -1239,7 +1402,6 @@ fun WinningSlashOverlay(
             y = extStart.y + (extEnd.y - extStart.y) * progress.value
         )
 
-        // Subtle outer glow
         drawLine(
             color = winnerColor.copy(alpha = 0.35f),
             start = extStart,
@@ -1247,7 +1409,6 @@ fun WinningSlashOverlay(
             strokeWidth = 22.dp.toPx(),
             cap = StrokeCap.Round
         )
-        // Crisp main slash line
         drawLine(
             color = winnerColor,
             start = extStart,
@@ -1260,34 +1421,38 @@ fun WinningSlashOverlay(
 
 @Composable
 fun GameOverDialog(
-    winnerName: String,
-    winnerColor: Color,
+    title: String,
+    titleColor: Color,
+    playerXName: String,
+    playerOName: String,
     xBoxes: Int,
     oBoxes: Int,
     onReplay: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val cdClose = stringResource(R.string.cd_close_dialog)
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = Color(0xFF2C2A27),
+            border = BorderStroke(0.5.dp, GlassBorderColor),
             tonalElevation = 8.dp,
             modifier = Modifier
+                .widthIn(min = 260.dp, max = 380.dp)
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp)
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
-                // Top-right close (X) button
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(6.dp)
-                        .size(36.dp)
+                        .padding(4.dp)
+                        .size(48.dp)
+                        .semantics { contentDescription = cdClose }
                 ) {
                     Text(
                         text = "✕",
-                        color = Color(0xFF9E9B95),
+                        color = MutedText,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -1296,83 +1461,60 @@ fun GameOverDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(24.dp),
+                        .padding(start = 24.dp, end = 24.dp, top = 36.dp, bottom = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "$winnerName Wins!",
-                        color = winnerColor,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold
+                        text = title,
+                        color = titleColor,
+                        fontSize = 23.sp,
+                        lineHeight = 29.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 24.dp)
                     )
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    // Score Card: X / O on LHS, Captured Boxes on RHS
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = Color(0xFF21201D),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(vertical = 12.dp, horizontal = 18.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "X",
-                                    color = Color(0xFF4FC3F7),
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                                Text(
-                                    text = xBoxes.toString(),
-                                    color = Color.White,
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-
+                            ScoreDialogRow(
+                                symbol = "X",
+                                symbolColor = XColor,
+                                playerName = playerXName,
+                                score = xBoxes
+                            )
                             HorizontalDivider(
                                 color = Color(0xFF3A3834),
                                 modifier = Modifier.padding(vertical = 10.dp)
                             )
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "O",
-                                    color = Color(0xFFFF8A65),
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                                Text(
-                                    text = oBoxes.toString(),
-                                    color = Color.White,
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                            ScoreDialogRow(
+                                symbol = "O",
+                                symbolColor = OColor,
+                                playerName = playerOName,
+                                score = oBoxes
+                            )
                         }
                     }
 
                     Spacer(modifier = Modifier.height(22.dp))
 
-                    // Replay button at the bottom
                     Button(
                         onClick = onReplay,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp),
+                            .heightIn(min = 52.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = GreenAccent)
                     ) {
                         Text(
-                            text = "Replay",
+                            text = stringResource(R.string.action_replay),
                             color = Color.White,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
@@ -1385,6 +1527,49 @@ fun GameOverDialog(
 }
 
 @Composable
+private fun ScoreDialogRow(
+    symbol: String,
+    symbolColor: Color,
+    playerName: String,
+    score: Int
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = symbol,
+                color = symbolColor,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                text = playerName,
+                color = MutedText,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Text(
+            text = score.toString(),
+            color = Color.White,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
 fun GameScreen(
     timeControl: TimeControl,
     startingPlayer: Player,
@@ -1392,46 +1577,87 @@ fun GameScreen(
     playerOName: String,
     onExitToMenu: () -> Unit
 ) {
-    var history by remember(startingPlayer, timeControl) {
-        mutableStateOf(listOf(GameEngine.newGame(startingPlayer)))
+    // Saveable compact move list so rotation / font-size changes preserve the full match & history
+    var encodedMoves by rememberSaveable(startingPlayer, timeControl) {
+        mutableStateOf(listOf<Int>())
     }
-    var viewIndex by remember(startingPlayer, timeControl) { mutableIntStateOf(0) }
-    var showResetDialog by remember { mutableStateOf(false) }
-    var showWinDialog by remember { mutableStateOf(false) }
-    var hasShownWinDialogOnce by remember { mutableStateOf(false) }
-    var xTimeSec by remember(timeControl, startingPlayer) { mutableStateOf(timeControl.initialSeconds) }
-    var oTimeSec by remember(timeControl, startingPlayer) { mutableStateOf(timeControl.initialSeconds) }
-    var timeoutWinner by remember(timeControl, startingPlayer) { mutableStateOf<Player?>(null) }
+    val history = remember(startingPlayer, encodedMoves) {
+        GameEngine.replayHistory(startingPlayer, encodedMoves)
+    }
+    var viewIndex by rememberSaveable(startingPlayer, timeControl) { mutableIntStateOf(0) }
+    var showResetDialog by rememberSaveable { mutableStateOf(false) }
+    var showWinDialog by rememberSaveable(startingPlayer, timeControl) { mutableStateOf(false) }
+    var hasShownWinDialogOnce by rememberSaveable(startingPlayer, timeControl) { mutableStateOf(false) }
 
+    val initialMs = timeControl.initialSeconds?.let { it * 1000L } ?: -1L
+    var xRemainingMs by rememberSaveable(timeControl, startingPlayer) { mutableLongStateOf(initialMs) }
+    var oRemainingMs by rememberSaveable(timeControl, startingPlayer) { mutableLongStateOf(initialMs) }
+    var xTimeHistory by rememberSaveable(startingPlayer, timeControl) {
+        mutableStateOf(listOf(initialMs))
+    }
+    var oTimeHistory by rememberSaveable(startingPlayer, timeControl) {
+        mutableStateOf(listOf(initialMs))
+    }
+    var timeoutWinnerName by rememberSaveable(timeControl, startingPlayer) { mutableStateOf<String?>(null) }
+    val timeoutWinner = remember(timeoutWinnerName) {
+        timeoutWinnerName?.let { runCatching { Player.valueOf(it) }.getOrNull() }
+    }
+
+    val safeViewIndex = viewIndex.coerceIn(0, history.lastIndex)
     val latestState = history.last()
-    val displayedState = history[viewIndex]
-    val isLive = viewIndex == history.lastIndex
+    val displayedState = history[safeViewIndex]
+    val isLive = safeViewIndex == history.lastIndex
     val haptic = LocalHapticFeedback.current
-    val cellInteractionSource = remember { MutableInteractionSource() }
 
-    // Countdown timer for active player
-    LaunchedEffect(latestState.currentPlayer, latestState.gameResult, timeoutWinner, timeControl) {
+    // Track app lifecycle so the game clock pauses when the app goes to background
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var isAppResumed by remember {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> isAppResumed = true
+                Lifecycle.Event.ON_PAUSE -> isAppResumed = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Drift-free monotonic countdown timer paused in background
+    LaunchedEffect(
+        latestState.currentPlayer,
+        latestState.gameResult,
+        timeoutWinner,
+        timeControl,
+        isAppResumed
+    ) {
         if (timeControl.initialSeconds == null) return@LaunchedEffect
+        if (!isAppResumed) return@LaunchedEffect
         if (latestState.gameResult != GameResult.IN_PROGRESS || timeoutWinner != null) return@LaunchedEffect
+
+        var lastTick = SystemClock.elapsedRealtime()
         while (true) {
-            delay(1000.milliseconds)
+            delay(200.milliseconds)
+            val now = SystemClock.elapsedRealtime()
+            val elapsed = (now - lastTick).coerceAtLeast(0L)
+            lastTick = now
+
             if (latestState.currentPlayer == Player.X) {
-                val next = (xTimeSec ?: 0) - 1
-                if (next <= 0) {
-                    xTimeSec = 0
-                    timeoutWinner = Player.O
+                val next = (xRemainingMs - elapsed).coerceAtLeast(0L)
+                xRemainingMs = next
+                if (next <= 0L) {
+                    timeoutWinnerName = Player.O.name
                     break
-                } else {
-                    xTimeSec = next
                 }
             } else {
-                val next = (oTimeSec ?: 0) - 1
-                if (next <= 0) {
-                    oTimeSec = 0
-                    timeoutWinner = Player.X
+                val next = (oRemainingMs - elapsed).coerceAtLeast(0L)
+                oRemainingMs = next
+                if (next <= 0L) {
+                    timeoutWinnerName = Player.X.name
                     break
-                } else {
-                    oTimeSec = next
                 }
             }
         }
@@ -1443,17 +1669,8 @@ fun GameScreen(
         null -> latestState.gameResult
     }
 
-    val bigBoard: List<Player?> = remember(displayedState) {
-        displayedState.boards.map {
-            when (it.status) {
-                BoardStatus.WON_X -> Player.X
-                BoardStatus.WON_O -> Player.O
-                else -> null
-            }
-        }
-    }
-    val winningLine = remember(bigBoard) {
-        getWinningLine(bigBoard)
+    val winningLine = remember(displayedState) {
+        GameEngine.findWinningLine(displayedState.boards)
     }
 
     val winner: Player? = when (effectiveResult) {
@@ -1462,314 +1679,486 @@ fun GameScreen(
         else -> null
     }
 
+    // Automatically open result dialog on Draw, Timeout win, or Box-count win (when no winningLine slash plays)
+    LaunchedEffect(effectiveResult, winningLine, isLive) {
+        if (
+            isLive &&
+            effectiveResult != GameResult.IN_PROGRESS &&
+            winningLine == null &&
+            !hasShownWinDialogOnce
+        ) {
+            delay(600.milliseconds)
+            showWinDialog = true
+            hasShownWinDialogOnce = true
+        }
+    }
+
     fun resetGame() {
-        history = listOf(GameEngine.newGame(startingPlayer))
+        encodedMoves = emptyList()
         viewIndex = 0
-        xTimeSec = timeControl.initialSeconds
-        oTimeSec = timeControl.initialSeconds
-        timeoutWinner = null
+        xRemainingMs = initialMs
+        oRemainingMs = initialMs
+        xTimeHistory = listOf(initialMs)
+        oTimeHistory = listOf(initialMs)
+        timeoutWinnerName = null
         showWinDialog = false
         hasShownWinDialogOnce = false
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(BgGradient)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        // Top Bar
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            TextButton(onClick = onExitToMenu) {
-                ThickBackArrow()
+    fun onCellClick(bigIndex: Int, smallIndex: Int) {
+        if (!isLive || timeoutWinner != null) return
+        val updated = GameEngine.makeMove(latestState, bigIndex, smallIndex)
+        if (updated != latestState) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            // Add increment only while the game is still in progress
+            if (timeControl.incrementSeconds > 0 && updated.gameResult == GameResult.IN_PROGRESS) {
+                val bonusMs = timeControl.incrementSeconds * 1000L
+                if (latestState.currentPlayer == Player.X && xRemainingMs >= 0L) {
+                    xRemainingMs += bonusMs
+                } else if (latestState.currentPlayer == Player.O && oRemainingMs >= 0L) {
+                    oRemainingMs += bonusMs
+                }
             }
-            Text(
-                text = "Tic-Tac-Toe 2.0",
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = if (!isLive) "Review" else timeControl.label,
-                color = if (!isLive) Color(0xFFFFD54F) else Color(0xFFB5B2AC),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(end = 12.dp)
-            )
-        }
+            val nextMoves = encodedMoves + (bigIndex * 9 + smallIndex)
+            encodedMoves = nextMoves
+            xTimeHistory = xTimeHistory + xRemainingMs
+            oTimeHistory = oTimeHistory + oRemainingMs
+            viewIndex = nextMoves.size
 
-        // Top Player Bar (O)
+        }
+    }
+
+    val useSnapshot = effectiveResult != GameResult.IN_PROGRESS && !isLive
+    val displayedXMs = if (useSnapshot) xTimeHistory.getOrElse(safeViewIndex) { xRemainingMs } else xRemainingMs
+    val displayedOMs = if (useSnapshot) oTimeHistory.getOrElse(safeViewIndex) { oRemainingMs } else oRemainingMs
+
+    val xSecondsProvider: () -> Int? = {
+        if (displayedXMs < 0L) null else ((displayedXMs + 999L) / 1000L).toInt()
+    }
+    val oSecondsProvider: () -> Int? = {
+        if (displayedOMs < 0L) null else ((displayedOMs + 999L) / 1000L).toInt()
+    }
+
+    val topBarContent: @Composable () -> Unit = {
+        GameTopBar(
+            isLive = isLive,
+            timeControlLabel = timeControl.label,
+            onExitToMenu = onExitToMenu
+        )
+    }
+
+    val playerOBar: @Composable () -> Unit = {
         PlayerBar(
             label = playerOName,
             symbol = "O",
             score = displayedState.oScore,
             color = OColor,
-            timeSecondsProvider = { oTimeSec },
+            onLightColor = OOnLightColor,
+            timeSecondsProvider = oSecondsProvider,
             isActive = effectiveResult == GameResult.IN_PROGRESS && latestState.currentPlayer == Player.O
         )
+    }
 
-        // Status Line
-        val timeoutWinnerName = if (timeoutWinner == Player.X) playerXName else playerOName
-        val displayedWinner = when {
-            isLive && timeoutWinner != null -> timeoutWinner
-            displayedState.gameResult == GameResult.WON_X -> Player.X
-            displayedState.gameResult == GameResult.WON_O -> Player.O
-            else -> null
-        }
-        val displayedIsDraw = (isLive && timeoutWinner == null && displayedState.gameResult == GameResult.DRAW) ||
-                (!isLive && displayedState.gameResult == GameResult.DRAW)
-
-        if (timeoutWinner != null && isLive) {
-            Text(
-                text = "$timeoutWinnerName wins on time!",
-                color = if (timeoutWinner == Player.X) Color(0xFF4FC3F7) else Color(0xFFFF8A65),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
-        } else if (displayedWinner != null) {
-            Text(
-                text = "${if (displayedWinner == Player.X) playerXName else playerOName} Wins!",
-                color = if (displayedWinner == Player.X) Color(0xFF4FC3F7) else Color(0xFFFF8A65),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
-        } else if (displayedIsDraw) {
-            Text(
-                text = "It's a Draw!",
-                color = Color(0xFF9E9B95),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
-        } else {
-            val displayedPlayer = displayedState.currentPlayer
-            val displayedIsFreeMove = displayedState.activeBigBoardIndex == null
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = if (displayedPlayer == Player.X) "X" else "O",
-                    color = if (displayedPlayer == Player.X) Color(0xFF4FC3F7) else Color(0xFFFF8A65),
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-
-                if (displayedIsFreeMove) {
-                    Text(
-                        text = "  •  ",
-                        color = Color(0xFF9E9B95),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Free move",
-                        color = Color.White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
-
-        // Main 9x9 Nested Board
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color.White.copy(alpha = 0.04f))
-                .border(1.dp, GlassBorderColor, RoundedCornerShape(14.dp))
-                .padding(4.dp)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                for (bigRow in 0..2) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        for (bigCol in 0..2) {
-                            val bigIndex = bigRow * 3 + bigCol
-                            val smallBoard = displayedState.boards[bigIndex]
-                            val isPlayable = isLive && timeoutWinner == null && displayedState.isBoardPlayable(bigIndex)
-
-                            val contentAlpha by animateFloatAsState(
-                                targetValue = when {
-                                    smallBoard.status == BoardStatus.DRAW -> 0.35f
-                                    smallBoard.status.isFinished() -> 0.25f
-                                    displayedState.isBoardPlayable(bigIndex) -> 1f
-                                    else -> 0.32f
-                                },
-                                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                                label = "boxAlpha"
-                            )
-
-                            val highlightLines = timeoutWinner == null &&
-                                    displayedState.isBoardPlayable(bigIndex) &&
-                                    viewIndex > 0
-
-                            BigBox(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                bigIndex = bigIndex,
-                                smallBoard = smallBoard,
-                                isPlayable = isPlayable,
-                                highlightLines = highlightLines,
-                                contentAlpha = contentAlpha,
-                                interactionSource = cellInteractionSource,
-                                lastMove = displayedState.lastMove,
-                                onCellClick = { smallIndex ->
-                                    val updated = GameEngine.makeMove(latestState, bigIndex, smallIndex)
-                                    if (updated != latestState) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        // Add increment bonus to the player who just moved
-                                        if (timeControl.incrementSeconds > 0) {
-                                            if (latestState.currentPlayer == Player.X) {
-                                                xTimeSec = (xTimeSec ?: 0) + timeControl.incrementSeconds
-                                            } else {
-                                                oTimeSec = (oTimeSec ?: 0) + timeControl.incrementSeconds
-                                            }
-                                        }
-                                        history = history + updated
-                                        viewIndex = history.lastIndex
-                                    }
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (winningLine != null && winner != null) {
-                WinningSlashOverlay(
-                    winningLine = winningLine,
-                    winnerColor = if (winner == Player.X) Color(0xFF4FC3F7) else Color(0xFFFF8A65),
-                    onAnimationFinished = {
-                        if (!hasShownWinDialogOnce) {
-                            showWinDialog = true
-                            hasShownWinDialogOnce = true
-                        }
-                    }
-                )
-            }
-        }
-
-        // Bottom Player Bar (X)
+    val playerXBar: @Composable () -> Unit = {
         PlayerBar(
             label = playerXName,
             symbol = "X",
             score = displayedState.xScore,
             color = XColor,
-            timeSecondsProvider = { xTimeSec },
+            onLightColor = XOnLightColor,
+            timeSecondsProvider = xSecondsProvider,
             isActive = effectiveResult == GameResult.IN_PROGRESS && latestState.currentPlayer == Player.X
         )
+    }
 
-        // Bottom Action Bar (Chess.com style: New, Back <, Forward >)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(GlassColor)
-                .border(0.5.dp, GlassBorderColor, RoundedCornerShape(14.dp))
-                .padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+    val statusBanner: @Composable () -> Unit = {
+        GameStatusLine(
+            isLive = isLive,
+            timeoutWinner = timeoutWinner,
+            displayedState = displayedState,
+            playerXName = playerXName,
+            playerOName = playerOName
+        )
+    }
+
+    val boardContent: @Composable (Modifier) -> Unit = { boardModifier ->
+        BoxWithConstraints(
+            modifier = boardModifier,
+            contentAlignment = Alignment.Center
         ) {
-            BottomActionButton(
-                icon = "↻",
-                label = "New",
-                enabled = true,
-                onClick = { showResetDialog = true }
-            )
-            BottomActionButton(
-                icon = "<",
-                label = "Back",
-                enabled = viewIndex > 0,
-                onClick = { viewIndex = (viewIndex - 1).coerceAtLeast(0) }
-            )
-            val canStepForward = viewIndex < history.lastIndex
-            BottomActionButton(
-                icon = ">",
-                label = "Forward",
-                enabled = canStepForward || (winner != null && !showWinDialog),
-                onClick = {
-                    if (canStepForward) {
-                        viewIndex = (viewIndex + 1).coerceAtMost(history.lastIndex)
-                    } else if (winner != null && !showWinDialog) {
-                        showWinDialog = true
+            val boardSide = minOf(maxWidth, maxHeight)
+            Box(
+                modifier = Modifier
+                    .size(boardSide)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color.White.copy(alpha = 0.04f))
+                    .border(1.dp, GlassBorderColor, RoundedCornerShape(14.dp))
+                    .padding(4.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    for (bigRow in 0..2) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            for (bigCol in 0..2) {
+                                val bigIndex = bigRow * 3 + bigCol
+                                val smallBoard = displayedState.boards[bigIndex]
+                                val isPlayable = isLive && timeoutWinner == null && displayedState.isBoardPlayable(bigIndex)
+
+                                val contentAlpha by animateFloatAsState(
+                                    targetValue = when {
+                                        smallBoard.status == BoardStatus.DRAW -> 0.35f
+                                        smallBoard.status.isFinished() -> 0.25f
+                                        displayedState.isBoardPlayable(bigIndex) -> 1f
+                                        else -> 0.32f
+                                    },
+                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                    label = "boxAlpha"
+                                )
+
+                                val highlightLines = timeoutWinner == null &&
+                                    displayedState.isBoardPlayable(bigIndex) &&
+                                    safeViewIndex > 0
+
+                                BigBox(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                    bigIndex = bigIndex,
+                                    smallBoard = smallBoard,
+                                    isPlayable = isPlayable,
+                                    highlightLines = highlightLines,
+                                    contentAlpha = contentAlpha,
+                                    lastMove = displayedState.lastMove,
+                                    onCellClick = { smallIndex -> onCellClick(bigIndex, smallIndex) }
+                                )
+                            }
+                        }
                     }
                 }
-            )
 
-            if (showResetDialog) {
-                AlertDialog(
-                    onDismissRequest = { showResetDialog = false },
-                    containerColor = Color(0xFF262421),
-                    title = {
-                        Text(
-                            text = "Clear Board?",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp
-                        )
-                    },
-                    dismissButton = {
-                        Button(
-                            onClick = { showResetDialog = false },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF45423E),
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text("No", fontWeight = FontWeight.SemiBold)
+                if (winningLine != null && winner != null) {
+                    WinningSlashOverlay(
+                        winningLine = winningLine,
+                        winnerColor = if (winner == Player.X) XColor else OColor,
+                        onAnimationFinished = {
+                            if (!hasShownWinDialogOnce) {
+                                showWinDialog = true
+                                hasShownWinDialogOnce = true
+                            }
                         }
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = {
-                                showResetDialog = false
-                                resetGame()
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = GreenAccent,
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text("Yes", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                )
+                    )
+                }
             }
         }
+    }
 
-        if (showWinDialog && winner != null) {
-            GameOverDialog(
-                winnerName = if (winner == Player.X) playerXName else playerOName,
-                winnerColor = if (winner == Player.X) Color(0xFF4FC3F7) else Color(0xFFFF8A65),
-                xBoxes = bigBoard.count { it == Player.X },
-                oBoxes = bigBoard.count { it == Player.O },
-                onReplay = {
-                    showWinDialog = false
-                    resetGame()
-                },
-                onDismiss = { showWinDialog = false }
-            )
+    val bottomActionBar: @Composable () -> Unit = {
+        GameActionBar(
+            canGoBack = safeViewIndex > 0,
+            canGoForward = safeViewIndex < history.lastIndex,
+            canReopenResult = effectiveResult != GameResult.IN_PROGRESS && !showWinDialog,
+            onNewClick = { showResetDialog = true },
+            onBackClick = { viewIndex = (safeViewIndex - 1).coerceAtLeast(0) },
+            onForwardClick = {
+                if (safeViewIndex < history.lastIndex) {
+                    viewIndex = (safeViewIndex + 1).coerceAtMost(history.lastIndex)
+                } else if (effectiveResult != GameResult.IN_PROGRESS && !showWinDialog) {
+                    showWinDialog = true
+                }
+            }
+        )
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(BgGradient)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        val isLandscapeCompact = maxWidth > maxHeight * 1.1f
+
+        if (isLandscapeCompact) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                boardContent(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+                Column(
+                    modifier = Modifier
+                        .widthIn(min = 240.dp, max = 360.dp)
+                        .weight(0.85f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    topBarContent()
+                    playerOBar()
+                    statusBanner()
+                    playerXBar()
+                    bottomActionBar()
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = MAX_CONTENT_WIDTH_DP.dp)
+                    .fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                topBarContent()
+                playerOBar()
+                statusBanner()
+                boardContent(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                )
+                playerXBar()
+                bottomActionBar()
+            }
         }
+    }
+
+    if (showResetDialog) {
+        ConfirmActionDialog(
+            title = stringResource(R.string.clear_board_title),
+            message = stringResource(R.string.clear_board_message),
+            confirmText = stringResource(R.string.action_yes),
+            dismissText = stringResource(R.string.action_no),
+            onDismiss = { showResetDialog = false },
+            onConfirm = {
+                showResetDialog = false
+                resetGame()
+            }
+        )
+    }
+
+    if (showWinDialog && effectiveResult != GameResult.IN_PROGRESS) {
+        val dialogTitle = when {
+            timeoutWinner != null -> {
+                val winName = if (timeoutWinner == Player.X) playerXName else playerOName
+                stringResource(R.string.status_wins_on_time_title, winName)
+            }
+            effectiveResult == GameResult.WON_X -> stringResource(R.string.status_wins_format, playerXName)
+            effectiveResult == GameResult.WON_O -> stringResource(R.string.status_wins_format, playerOName)
+            else -> stringResource(R.string.status_draw)
+        }
+        val dialogColor = when (effectiveResult) {
+            GameResult.WON_X -> XColor
+            GameResult.WON_O -> OColor
+            else -> Color.White
+        }
+        GameOverDialog(
+            title = dialogTitle,
+            titleColor = dialogColor,
+            playerXName = playerXName,
+            playerOName = playerOName,
+            xBoxes = latestState.xScore,
+            oBoxes = latestState.oScore,
+            onReplay = {
+                showWinDialog = false
+                resetGame()
+            },
+            onDismiss = { showWinDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun GameTopBar(
+    isLive: Boolean,
+    timeControlLabel: String,
+    onExitToMenu: () -> Unit
+) {
+    val cdBack = stringResource(R.string.cd_back)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        IconButton(
+            onClick = onExitToMenu,
+            modifier = Modifier.size(48.dp)
+        ) {
+            ThickBackArrow(contentDescription = cdBack)
+        }
+        Text(
+            text = stringResource(R.string.app_name),
+            color = Color.White,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = if (!isLive) stringResource(R.string.status_review) else timeControlLabel,
+            color = if (!isLive) Color(0xFFFFD54F) else MutedText,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(end = 8.dp)
+        )
+    }
+}
+
+@Composable
+private fun GameStatusLine(
+    isLive: Boolean,
+    timeoutWinner: Player?,
+    displayedState: GameState,
+    playerXName: String,
+    playerOName: String
+) {
+    val displayedWinner = when {
+        isLive && timeoutWinner != null -> timeoutWinner
+        displayedState.gameResult == GameResult.WON_X -> Player.X
+        displayedState.gameResult == GameResult.WON_O -> Player.O
+        else -> null
+    }
+    val displayedIsDraw = displayedState.gameResult == GameResult.DRAW &&
+        !(isLive && timeoutWinner != null)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            timeoutWinner != null && isLive -> {
+                val timeoutWinnerName = if (timeoutWinner == Player.X) playerXName else playerOName
+                Text(
+                    text = stringResource(R.string.status_wins_on_time_format, timeoutWinnerName),
+                    color = if (timeoutWinner == Player.X) XColor else OColor,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            displayedWinner != null -> {
+                val winName = if (displayedWinner == Player.X) playerXName else playerOName
+                Text(
+                    text = stringResource(R.string.status_wins_format, winName),
+                    color = if (displayedWinner == Player.X) XColor else OColor,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            displayedIsDraw -> {
+                Text(
+                    text = stringResource(R.string.status_draw),
+                    color = NeutralDrawColor,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+            }
+            else -> {
+                val displayedPlayer = displayedState.currentPlayer
+                val displayedIsFreeMove = displayedState.activeBigBoardIndex == null
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = displayedPlayer.name,
+                        color = if (displayedPlayer == Player.X) XColor else OColor,
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    if (displayedIsFreeMove) {
+                        Text(
+                            text = "  •  ",
+                            color = NeutralDrawColor,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = stringResource(R.string.status_free_move),
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GameActionBar(
+    canGoBack: Boolean,
+    canGoForward: Boolean,
+    canReopenResult: Boolean,
+    onNewClick: () -> Unit,
+    onBackClick: () -> Unit,
+    onForwardClick: () -> Unit
+) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(GlassColor)
+            .border(0.5.dp, GlassBorderColor, RoundedCornerShape(14.dp))
+            .padding(vertical = 8.dp, horizontal = 4.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        BottomActionButton(
+            iconType = "new",
+            label = stringResource(R.string.action_new),
+            contentDescription = stringResource(R.string.cd_new_game),
+            enabled = true,
+            onClick = onNewClick,
+            modifier = Modifier.weight(1f)
+        )
+        BottomActionButton(
+            iconType = if (isRtl) "forward" else "back",
+            label = stringResource(R.string.action_back),
+            contentDescription = stringResource(R.string.cd_previous_move),
+            enabled = canGoBack,
+            onClick = onBackClick,
+            modifier = Modifier.weight(1f)
+        )
+        BottomActionButton(
+            iconType = if (isRtl) "back" else "forward",
+            label = stringResource(R.string.action_forward),
+            contentDescription = stringResource(
+                if (canGoForward) R.string.cd_next_move else R.string.cd_show_result
+            ),
+            enabled = canGoForward || canReopenResult,
+            onClick = onForwardClick,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
@@ -1779,44 +2168,74 @@ fun PlayerBar(
     symbol: String,
     score: Int,
     color: Color,
-    timeSecondsProvider: () -> Int?, // <-- Lambda instead of raw Int?
+    onLightColor: Color,
+    timeSecondsProvider: () -> Int?,
     isActive: Boolean
 ) {
+    val cdTurn = if (isActive) stringResource(R.string.cd_active_turn_format, label) else null
+    val cardShape = RoundedCornerShape(14.dp)
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp),
+            .clip(cardShape)
+            .background(GlassColor)
+            .border(0.5.dp, GlassBorderColor, cardShape)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .semantics(mergeDescendants = true) {
+                if (cdTurn != null) stateDescription = cdTurn
+            },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(42.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(if (isActive) Color.White else Color.Transparent)
                     .border(
                         width = 1.5.dp,
-                        color = if (isActive) Color.White else Color(0xFF55524D),
+                        color = if (isActive) Color.White else Color(0xFF6A665F),
                         shape = RoundedCornerShape(8.dp)
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = symbol,
-                    color = color,
+                    color = if (isActive) onLightColor else color,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
             }
-            Column {
-                Text(text = label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text(text = "Boxes: $score", color = Color(0xFFB5B2AC), fontSize = 12.sp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = stringResource(R.string.boxes_count_format, score),
+                    color = MutedText,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
 
-        // Only this small ClockDisplay recomposes every second!
+        // Only this small ClockDisplay recomposes when the displayed second changes
         ClockDisplay(
+            playerLabel = label,
             timeSecondsProvider = timeSecondsProvider,
             isActive = isActive
         )
@@ -1825,6 +2244,7 @@ fun PlayerBar(
 
 @Composable
 private fun ClockDisplay(
+    playerLabel: String,
     timeSecondsProvider: () -> Int?,
     isActive: Boolean
 ) {
@@ -1832,45 +2252,173 @@ private fun ClockDisplay(
     val mins = timeSeconds / 60
     val secs = timeSeconds % 60
     val timeStr = String.format(Locale.US, "%d:%02d", mins, secs)
+    val isLowTime = timeSeconds <= LOW_TIME_THRESHOLD_SECONDS
+    val cdClock = stringResource(R.string.cd_player_clock_format, playerLabel, timeStr)
+
+    val bgColor = when {
+        isActive && isLowTime -> LowTimeBg
+        isActive -> Color.White
+        else -> CardDark
+    }
+    val borderColor = when {
+        isLowTime -> LowTimeBorder
+        isActive -> Color.White
+        else -> CardElevated
+    }
+    val textColor = when {
+        isActive && isLowTime -> Color.White
+        isActive -> Color(0xFF1E1E1E)
+        isLowTime -> LowTimeBorder
+        else -> Color.LightGray
+    }
 
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(if (isActive) Color.White else CardDark)
+            .background(bgColor)
             .border(
-                width = if (isActive) 0.dp else 1.dp,
-                color = CardElevated,
+                width = if (isLowTime || !isActive) 1.dp else 0.dp,
+                color = borderColor,
                 shape = RoundedCornerShape(6.dp)
             )
-            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .clearAndSetSemantics { contentDescription = cdClock }
     ) {
         Text(
             text = timeStr,
-            color = if (isActive) Color(0xFF1E1E1E) else Color.LightGray,
+            color = textColor,
             fontSize = 16.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
         )
     }
 }
 
+@Composable
+private fun ActionIcon(iconType: String) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width
+        val h = size.height
+        val stroke = Stroke(
+            width = w * 0.16f,
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round
+        )
+        when (iconType) {
+            "back" -> {
+                val path = Path().apply {
+                    moveTo(w * 0.66f, h * 0.18f)
+                    lineTo(w * 0.32f, h * 0.50f)
+                    lineTo(w * 0.66f, h * 0.82f)
+                }
+                drawPath(path, color = Color.White, style = stroke)
+            }
+            "forward" -> {
+                val path = Path().apply {
+                    moveTo(w * 0.34f, h * 0.18f)
+                    lineTo(w * 0.68f, h * 0.50f)
+                    lineTo(w * 0.34f, h * 0.82f)
+                }
+                drawPath(path, color = Color.White, style = stroke)
+            }
+            else -> {
+                drawArc(
+                    color = Color.White,
+                    startAngle = -55f,
+                    sweepAngle = 290f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.16f, h * 0.16f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.68f, h * 0.68f),
+                    style = stroke
+                )
+                val head = Path().apply {
+                    moveTo(w * 0.64f, h * 0.08f)
+                    lineTo(w * 0.82f, h * 0.24f)
+                    lineTo(w * 0.60f, h * 0.32f)
+                }
+                drawPath(head, color = Color.White, style = stroke)
+            }
+        }
+    }
+}
 
 @Composable
 fun BottomActionButton(
-    icon: String,
+    iconType: String,
     label: String,
+    contentDescription: String,
     enabled: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = Modifier
+        modifier = modifier
+            .heightIn(min = 52.dp)
             .clip(RoundedCornerShape(8.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 4.dp)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                this.contentDescription = contentDescription
+            }
+            .padding(horizontal = 8.dp, vertical = 4.dp)
             .alpha(if (enabled) 1f else 0.35f),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Text(text = icon, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text(text = label, color = Color(0xFFB5B2AC), fontSize = 11.sp)
+        ActionIcon(iconType)
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = label,
+            color = MutedText,
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
+ * Vector X/O glyph drawn proportionally inside a cell or won board so it stays sharp
+ * and never overflows at large accessibility font scales (150%–200%) or on small screens.
+ */
+@Composable
+private fun BoardMark(
+    player: Player,
+    color: Color,
+    strokeFraction: Float,
+    paddingFraction: Float,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val side = minOf(size.width, size.height)
+        val pad = side * paddingFraction
+        val strokeW = (side * strokeFraction).coerceAtLeast(1.5.dp.toPx())
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val half = (side / 2f) - pad
+
+        if (player == Player.X) {
+            drawLine(
+                color = color,
+                start = Offset(cx - half, cy - half),
+                end = Offset(cx + half, cy + half),
+                strokeWidth = strokeW,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = color,
+                start = Offset(cx + half, cy - half),
+                end = Offset(cx - half, cy + half),
+                strokeWidth = strokeW,
+                cap = StrokeCap.Round
+            )
+        } else {
+            drawCircle(
+                color = color,
+                radius = half.coerceAtLeast(1f),
+                center = Offset(cx, cy),
+                style = Stroke(width = strokeW)
+            )
+        }
     }
 }
 
@@ -1882,7 +2430,6 @@ fun BigBox(
     isPlayable: Boolean,
     highlightLines: Boolean,
     contentAlpha: Float,
-    interactionSource: MutableInteractionSource,
     lastMove: Pair<Int, Int>?,
     onCellClick: (Int) -> Unit
 ) {
@@ -1898,6 +2445,13 @@ fun BigBox(
         label = "gridLineColor"
     )
 
+    val cdBoardStatus = when (smallBoard.status) {
+        BoardStatus.WON_X -> stringResource(R.string.cd_board_won_format, bigIndex + 1, "X")
+        BoardStatus.WON_O -> stringResource(R.string.cd_board_won_format, bigIndex + 1, "O")
+        BoardStatus.DRAW -> stringResource(R.string.cd_board_draw_format, bigIndex + 1)
+        BoardStatus.IN_PROGRESS -> null
+    }
+
     Box(
         modifier = modifier
             .clip(boxShape)
@@ -1906,10 +2460,17 @@ fun BigBox(
                 width = if (isPlayable) 1.dp else 0.5.dp,
                 color = if (isPlayable) Color.White.copy(alpha = 0.35f) else GlassBorderColor,
                 shape = boxShape
+            )
+            .then(
+                if (cdBoardStatus != null) {
+                    Modifier.semantics { contentDescription = cdBoardStatus }
+                } else {
+                    Modifier
+                }
             ),
         contentAlignment = Alignment.Center
     ) {
-        // Draw only the thin 3x3 grid lines (keeps the glass completely see-through!)
+        // Thin 3x3 grid lines
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
@@ -1920,10 +2481,8 @@ fun BigBox(
             val thirdW = size.width / 3f
             val thirdH = size.height / 3f
 
-            // Vertical lines
             drawLine(gridLineColor, Offset(thirdW, 0f), Offset(thirdW, size.height), strokeWidth = strokeW)
             drawLine(gridLineColor, Offset(thirdW * 2, 0f), Offset(thirdW * 2, size.height), strokeWidth = strokeW)
-            // Horizontal lines
             drawLine(gridLineColor, Offset(0f, thirdH), Offset(size.width, thirdH), strokeWidth = strokeW)
             drawLine(gridLineColor, Offset(0f, thirdH * 2), Offset(size.width, thirdH * 2), strokeWidth = strokeW)
         }
@@ -1944,25 +2503,41 @@ fun BigBox(
                         val smallIndex = row * 3 + col
                         val cellValue = smallBoard.cells[smallIndex]
                         val isLast = lastMove == (bigIndex to smallIndex)
+                        val canTap = isPlayable && cellValue == null
+                        val cdCell = if (cellValue == null) {
+                            stringResource(R.string.cd_cell_empty_format, bigIndex + 1, smallIndex + 1)
+                        } else {
+                            stringResource(R.string.cd_cell_taken_format, bigIndex + 1, smallIndex + 1, cellValue.name)
+                        }
 
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .background(if (isLast) Color(0xFF424D3A).copy(alpha = 0.65f) else Color.Transparent)
-                                .clickable(
-                                    enabled = isPlayable && cellValue == null,
-                                    interactionSource = interactionSource,
-                                    indication = null
-                                ) { onCellClick(smallIndex) },
+                                .background(
+                                    color = if (isLast) Color(0xFFE6C85C).copy(alpha = 0.35f) else Color.Transparent
+                                )
+                                .then(
+                                    if (canTap) {
+                                        Modifier.clickable(role = Role.Button) { onCellClick(smallIndex) }
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .semantics {
+                                    if (cdBoardStatus == null) {
+                                        contentDescription = cdCell
+                                    }
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             if (cellValue != null) {
-                                Text(
-                                    text = cellValue.name,
+                                BoardMark(
+                                    player = cellValue,
                                     color = if (cellValue == Player.X) XColor else OColor,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold
+                                    strokeFraction = 0.14f,
+                                    paddingFraction = 0.30f,
+                                    modifier = Modifier.fillMaxSize()
                                 )
                             }
                         }
@@ -1971,29 +2546,39 @@ fun BigBox(
             }
         }
 
-        AnimatedVisibility(
-            visible = smallBoard.status == BoardStatus.WON_X || smallBoard.status == BoardStatus.WON_O,
-            enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.7f, animationSpec = tween(220))
-        ) {
-            val isX = smallBoard.status == BoardStatus.WON_X
-            Text(
-                text = if (isX) "X" else "O",
-                color = if (isX) XColor else OColor,
-                fontSize = 68.sp,
-                fontWeight = FontWeight.ExtraBold
+        if (smallBoard.status == BoardStatus.WON_X || smallBoard.status == BoardStatus.WON_O) {
+            val winnerPlayer = if (smallBoard.status == BoardStatus.WON_X) Player.X else Player.O
+            BoardMark(
+                player = winnerPlayer,
+                color = if (winnerPlayer == Player.X) XColor else OColor,
+                strokeFraction = 0.12f,
+                paddingFraction = 0.24f,
+                modifier = Modifier.fillMaxSize()
             )
         }
     }
 }
 
-
 @Composable
 fun ThickBackArrow(
     modifier: Modifier = Modifier,
-    color: Color = Color(0xFFB5B2AC),
-    size: Dp = 26.dp
+    color: Color = MutedText,
+    size: Dp = 26.dp,
+    contentDescription: String? = null
 ) {
-    Canvas(modifier = modifier.size(size)) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Canvas(
+        modifier = modifier
+            .size(size)
+            .graphicsLayer { scaleX = if (isRtl) -1f else 1f }
+            .then(
+                if (contentDescription != null) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else {
+                    Modifier
+                }
+            )
+    ) {
         val w = this.size.width
         val h = this.size.height
         val stroke = Stroke(
@@ -2001,7 +2586,6 @@ fun ThickBackArrow(
             cap = StrokeCap.Round,
             join = StrokeJoin.Round
         )
-        // Horizontal shaft
         drawLine(
             color = color,
             start = Offset(w * 0.20f, h * 0.50f),
@@ -2009,7 +2593,6 @@ fun ThickBackArrow(
             strokeWidth = stroke.width,
             cap = StrokeCap.Round
         )
-        // Arrowhead
         val head = Path().apply {
             moveTo(w * 0.48f, h * 0.20f)
             lineTo(w * 0.18f, h * 0.50f)
@@ -2053,7 +2636,6 @@ fun RapidIcon(
         val h = this.size.height
         val strokeW = w * 0.13f
 
-        // Top crown bar
         drawLine(
             color = color,
             start = Offset(w * 0.34f, h * 0.10f),
@@ -2061,7 +2643,6 @@ fun RapidIcon(
             strokeWidth = strokeW,
             cap = StrokeCap.Round
         )
-        // Small stem connecting crown to ring
         drawLine(
             color = color,
             start = Offset(w * 0.50f, h * 0.10f),
@@ -2069,14 +2650,12 @@ fun RapidIcon(
             strokeWidth = strokeW,
             cap = StrokeCap.Round
         )
-        // Outer stopwatch ring
         drawCircle(
             color = color,
             radius = w * 0.36f,
             center = Offset(w * 0.50f, h * 0.58f),
             style = Stroke(width = strokeW)
         )
-        // Teardrop / pointer needle inside
         val hand = Path().apply {
             moveTo(w * 0.50f, h * 0.36f)
             lineTo(w * 0.57f, h * 0.60f)
