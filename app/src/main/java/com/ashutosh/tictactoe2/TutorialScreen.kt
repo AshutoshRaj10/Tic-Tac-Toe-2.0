@@ -1,6 +1,8 @@
 package com.ashutosh.tictactoe2
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -49,6 +51,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
@@ -66,7 +69,13 @@ private sealed interface TutorialTarget {
 
 private enum class TutorialAction {
     NEXT,
-    LESSON_2
+    LESSON_2,
+    LESSON_3
+}
+
+private enum class TutorialCardPlacement {
+    TARGET_ADJACENT,
+    LESSON_2_BELOW_BOARD
 }
 
 private data class TutorialStep(
@@ -236,6 +245,7 @@ fun TutorialGameScreen(
                         when (tutorialStep.action) {
                             TutorialAction.NEXT -> stepIndex += 1
                             TutorialAction.LESSON_2 -> onMoveToLesson2()
+                            TutorialAction.LESSON_3 -> Unit
                             null -> Unit
                         }
                     }
@@ -339,11 +349,223 @@ fun TutorialGameScreen(
 }
 
 @Composable
+internal fun TutorialLesson2Screen(
+    onBackToHome: () -> Unit,
+    onMoveToLesson3: () -> Unit
+) {
+    var stepIndex by rememberSaveable { mutableIntStateOf(0) }
+    var encodedMoves by rememberSaveable {
+        mutableStateOf(listOf(8 * 9 + 0, 0 * 9 + 8, 8 * 9 + 3, 3 * 9 + 8))
+    }
+    val history = remember(encodedMoves) {
+        GameEngine.replayHistory(Player.X, encodedMoves)
+    }
+    val gameState = history.last()
+
+    val tutorialStep = when (stepIndex) {
+        0 -> TutorialStep(TutorialTarget.Cell(8, 6), "Play here to capture")
+        1 -> TutorialStep(TutorialTarget.BigBoard(8), "Good job!", TutorialAction.NEXT)
+        else -> TutorialStep(TutorialTarget.BigBoard(8), "Good job!", TutorialAction.LESSON_3)
+    }
+
+    fun onTutorialCellClick(bigIndex: Int, smallIndex: Int) {
+        if (stepIndex != 0 || bigIndex != 8 || smallIndex != 6) return
+
+        val updatedState = GameEngine.makeMove(gameState, bigIndex, smallIndex)
+        if (updatedState == gameState) return
+        encodedMoves = encodedMoves + (bigIndex * 9 + smallIndex)
+        stepIndex = 1
+    }
+
+    val boardContent: @Composable (Modifier) -> Unit = { boardModifier ->
+        BoxWithConstraints(
+            modifier = boardModifier,
+            contentAlignment = Alignment.TopCenter
+        ) {
+            val boardSide = minOf(maxWidth, maxHeight)
+            Box(modifier = Modifier.size(boardSide)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.04f))
+                        .border(1.dp, GlassBorderColor, RoundedCornerShape(14.dp))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        for (bigRow in 0..2) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                for (bigCol in 0..2) {
+                                    val bigIndex = bigRow * 3 + bigCol
+                                    val smallBoard = gameState.boards[bigIndex]
+                                    val isPlayable = stepIndex == 0 &&
+                                        bigIndex == 8 &&
+                                        gameState.isBoardPlayable(bigIndex)
+                                    val contentAlpha by animateFloatAsState(
+                                        targetValue = when {
+                                            smallBoard.status == BoardStatus.DRAW -> 0.35f
+                                            smallBoard.status.isFinished() -> 0.25f
+                                            gameState.isBoardPlayable(bigIndex) -> 1f
+                                            else -> 0.32f
+                                        },
+                                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                        label = "boxAlpha"
+                                    )
+                                    BigBox(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
+                                        bigIndex = bigIndex,
+                                        smallBoard = smallBoard,
+                                        isPlayable = isPlayable,
+                                        highlightLines = false,
+                                        contentAlpha = contentAlpha,
+                                        lastMove = gameState.lastMove,
+                                        onCellClick = { smallIndex ->
+                                            onTutorialCellClick(bigIndex, smallIndex)
+                                        },
+                                        allowedCell = if (stepIndex == 0) 8 to 6 else null
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                TutorialOverlay(
+                    target = tutorialStep.target,
+                    secondaryTarget = tutorialStep.secondaryTarget,
+                    caption = tutorialStep.caption,
+                    action = tutorialStep.action,
+                    cardPlacement = TutorialCardPlacement.LESSON_2_BELOW_BOARD,
+                    onAction = {
+                        when (tutorialStep.action) {
+                            TutorialAction.NEXT -> stepIndex = 2
+                            TutorialAction.LESSON_3 -> onMoveToLesson3()
+                            else -> Unit
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    val topBarContent: @Composable () -> Unit = {
+        GameTopBar(
+            isLive = true,
+            timeControlLabel = "Tutorial",
+            onExitToMenu = onBackToHome
+        )
+    }
+    val playerOBar: @Composable () -> Unit = {
+        PlayerBar(
+            label = "Computer",
+            symbol = "O",
+            score = gameState.oScore,
+            color = OColor,
+            onLightColor = OOnLightColor,
+            timeSecondsProvider = { null },
+            isActive = gameState.currentPlayer == Player.O
+        )
+    }
+    val playerXBar: @Composable () -> Unit = {
+        PlayerBar(
+            label = "You",
+            symbol = "X",
+            score = gameState.xScore,
+            color = XColor,
+            onLightColor = XOnLightColor,
+            timeSecondsProvider = { null },
+            isActive = gameState.currentPlayer == Player.X
+        )
+    }
+    val bottomActionBar: @Composable () -> Unit = {
+        GameActionBar(
+            canGoBack = false,
+            canGoForward = false,
+            canReopenResult = false,
+            onNewClick = {},
+            onBackClick = {},
+            onForwardClick = {},
+            interactive = false
+        )
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(BgGradient)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        val isLandscapeCompact = maxWidth > maxHeight * 1.1f
+        if (isLandscapeCompact) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                boardContent(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .zIndex(1f)
+                )
+                Column(
+                    modifier = Modifier
+                        .widthIn(min = 240.dp, max = 360.dp)
+                        .weight(0.85f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    topBarContent()
+                    playerOBar()
+                    playerXBar()
+                    bottomActionBar()
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = MAX_CONTENT_WIDTH_DP.dp)
+                    .fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                topBarContent()
+                playerOBar()
+                boardContent(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .zIndex(1f)
+                )
+                playerXBar()
+                bottomActionBar()
+            }
+        }
+    }
+}
+
+@Composable
 private fun TutorialOverlay(
     target: TutorialTarget,
     secondaryTarget: TutorialTarget?,
     caption: String,
     action: TutorialAction?,
+    cardPlacement: TutorialCardPlacement = TutorialCardPlacement.TARGET_ADJACENT,
     onAction: () -> Unit
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -368,28 +590,37 @@ private fun TutorialOverlay(
         var cardHeightPx by remember { mutableIntStateOf(0) }
         val marginPx = with(density) { 10.dp.toPx() }
         val gapPx = with(density) { 18.dp.toPx() }
-        val cardLeftPx = if (target == TutorialTarget.FullBoard) {
-            (boardWidthPx - cardWidthPx - marginPx).coerceAtLeast(marginPx)
-        } else {
-            (targetRect.right - cardWidthPx * 0.65f)
-                .coerceIn(
-                    marginPx,
-                    (boardWidthPx - cardWidthPx - marginPx).coerceAtLeast(marginPx)
-                )
-        }
-        val cardTopPx = if (target == TutorialTarget.FullBoard) {
-            targetRect.bottom + with(density) { 16.dp.toPx() }
-        } else {
-            val below = targetRect.bottom + gapPx
-            val chosen = if (below + cardHeightPx <= boardHeightPx - marginPx) {
-                below
+        val cardLeftPx = when (cardPlacement) {
+            TutorialCardPlacement.LESSON_2_BELOW_BOARD ->
+                (boardWidthPx - cardWidthPx - marginPx)
+                    .coerceIn(marginPx, (boardWidthPx - cardWidthPx - marginPx).coerceAtLeast(marginPx))
+            TutorialCardPlacement.TARGET_ADJACENT -> if (target == TutorialTarget.FullBoard) {
+                (boardWidthPx - cardWidthPx - marginPx).coerceAtLeast(marginPx)
             } else {
-                targetRect.top - cardHeightPx - gapPx
+                (targetRect.right - cardWidthPx * 0.65f)
+                    .coerceIn(
+                        marginPx,
+                        (boardWidthPx - cardWidthPx - marginPx).coerceAtLeast(marginPx)
+                    )
             }
-            chosen.coerceIn(
-                marginPx,
-                (boardHeightPx - cardHeightPx - marginPx).coerceAtLeast(marginPx)
-            )
+        }
+        val cardTopPx = when (cardPlacement) {
+            TutorialCardPlacement.LESSON_2_BELOW_BOARD ->
+                boardHeightPx + with(density) { 16.dp.toPx() }
+            TutorialCardPlacement.TARGET_ADJACENT -> if (target == TutorialTarget.FullBoard) {
+                targetRect.bottom + with(density) { 16.dp.toPx() }
+            } else {
+                val below = targetRect.bottom + gapPx
+                val chosen = if (below + cardHeightPx <= boardHeightPx - marginPx) {
+                    below
+                } else {
+                    targetRect.top - cardHeightPx - gapPx
+                }
+                chosen.coerceIn(
+                    marginPx,
+                    (boardHeightPx - cardHeightPx - marginPx).coerceAtLeast(marginPx)
+                )
+            }
         }
         val cardX = cardLeftPx.roundToInt()
         val cardY = cardTopPx.roundToInt()
@@ -514,6 +745,21 @@ private fun TutorialOverlay(
                 ) {
                     Text(
                         "Move to Lesson 2",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                }
+                TutorialAction.LESSON_3 -> Button(
+                    onClick = onAction,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = GreenAccent)
+                ) {
+                    Text(
+                        "Move to Lesson 3",
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center

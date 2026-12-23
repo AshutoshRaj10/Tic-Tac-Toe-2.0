@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
 }
 
 enum class AppScreen {
-    SPLASH, HOME, TUTORIAL, NEW_GAME, GAME
+    SPLASH, HOME, TUTORIAL, TUTORIAL_LESSON_2, NEW_GAME, GAME
 }
 
 @Composable
@@ -78,12 +78,14 @@ fun TicTacToe2Root() {
 
     BackHandler(
         enabled = currentScreen == AppScreen.TUTORIAL ||
+            currentScreen == AppScreen.TUTORIAL_LESSON_2 ||
             currentScreen == AppScreen.NEW_GAME ||
             currentScreen == AppScreen.GAME
     ) {
         when (currentScreen) {
             AppScreen.GAME -> showExitDialog = true
-            AppScreen.NEW_GAME, AppScreen.TUTORIAL -> navigateTo(AppScreen.HOME)
+            AppScreen.NEW_GAME, AppScreen.TUTORIAL, AppScreen.TUTORIAL_LESSON_2 ->
+                navigateTo(AppScreen.HOME)
             else -> Unit
         }
     }
@@ -129,7 +131,12 @@ fun TicTacToe2Root() {
 
             AppScreen.TUTORIAL -> TutorialGameScreen(
                 onBackToHome = { navigateTo(AppScreen.HOME) },
-                onMoveToLesson2 = { navigateTo(AppScreen.HOME) }
+                onMoveToLesson2 = { navigateTo(AppScreen.TUTORIAL_LESSON_2) }
+            )
+
+            AppScreen.TUTORIAL_LESSON_2 -> TutorialLesson2Screen(
+                onBackToHome = { navigateTo(AppScreen.HOME) },
+                onMoveToLesson3 = { navigateTo(AppScreen.HOME) }
             )
 
             AppScreen.NEW_GAME -> NewGameScreen(
