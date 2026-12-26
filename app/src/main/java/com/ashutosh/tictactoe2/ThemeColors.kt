@@ -1,6 +1,5 @@
 package com.ashutosh.tictactoe2
 
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 

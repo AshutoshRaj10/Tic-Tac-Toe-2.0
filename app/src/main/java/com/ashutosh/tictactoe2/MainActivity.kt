@@ -1,10 +1,12 @@
 package com.ashutosh.tictactoe2
 
 import android.os.Bundle
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.edit
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -17,6 +19,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import com.ashutosh.tictactoe2.ui.theme.TicTacToe20Theme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,17 +53,34 @@ class MainActivity : ComponentActivity() {
 }
 
 enum class AppScreen {
-    SPLASH, HOME, TUTORIAL, TUTORIAL_LESSON_2, NEW_GAME, GAME
+    SPLASH, HOME, INFO, TUTORIAL_LESSONS, TUTORIAL, TUTORIAL_LESSON_2, TUTORIAL_LESSON_3,
+    TUTORIAL_LESSON_4, NEW_GAME, GAME
 }
 
 @Composable
 fun TicTacToe2Root() {
+    val context = LocalContext.current
+    val onboardingPreferences = remember(context) {
+        context.getSharedPreferences("tutorial_onboarding", Context.MODE_PRIVATE)
+    }
+    var hasSeenTutorialOnboarding by rememberSaveable {
+        mutableStateOf(onboardingPreferences.getBoolean("has_seen_tutorial_onboarding", false))
+    }
+    var isTutorialOnboardingFlow by rememberSaveable { mutableStateOf(false) }
     var currentScreenName by rememberSaveable { mutableStateOf(AppScreen.SPLASH.name) }
     val currentScreen = remember(currentScreenName) {
         runCatching { AppScreen.valueOf(currentScreenName) }.getOrDefault(AppScreen.HOME)
     }
     fun navigateTo(screen: AppScreen) {
         currentScreenName = screen.name
+    }
+
+    fun completeTutorialOnboarding() {
+        onboardingPreferences.edit {
+            putBoolean("has_seen_tutorial_onboarding", true)
+        }
+        hasSeenTutorialOnboarding = true
+        isTutorialOnboardingFlow = false
     }
 
     var showExitDialog by rememberSaveable { mutableStateOf(false) }
@@ -75,17 +96,98 @@ fun TicTacToe2Root() {
     val defaultPlayer2 = stringResource(R.string.default_player_2)
     var playerXName by rememberSaveable { mutableStateOf(defaultPlayer1) }
     var playerOName by rememberSaveable { mutableStateOf(defaultPlayer2) }
+    var currentTutorialStep by rememberSaveable { mutableIntStateOf(0) }
+    var furthestUnlockedStep by rememberSaveable { mutableIntStateOf(0) }
+    var tutorialResetKey1 by rememberSaveable { mutableIntStateOf(0) }
+    var tutorialResetKey2 by rememberSaveable { mutableIntStateOf(0) }
+    var tutorialResetKey3 by rememberSaveable { mutableIntStateOf(0) }
+    var tutorialResetKey4 by rememberSaveable { mutableIntStateOf(0) }
+
+    fun startTutorialLessons() {
+        isTutorialOnboardingFlow = !hasSeenTutorialOnboarding
+        navigateTo(AppScreen.TUTORIAL_LESSONS)
+    }
+
+    fun exitTutorialLessons() {
+        if (isTutorialOnboardingFlow) completeTutorialOnboarding()
+        navigateTo(AppScreen.HOME)
+    }
+
+    fun resetTutorialLesson(lesson: Int) {
+        currentTutorialStep = 0
+        furthestUnlockedStep = 0
+        when (lesson) {
+            1 -> tutorialResetKey1 += 1
+            2 -> tutorialResetKey2 += 1
+            3 -> tutorialResetKey3 += 1
+            4 -> tutorialResetKey4 += 1
+        }
+    }
+
+    fun recordTutorialProgress(step: Int) {
+        furthestUnlockedStep = maxOf(furthestUnlockedStep, step)
+    }
+
+    fun resetTutorialProgress(step: Int) {
+        furthestUnlockedStep = step
+    }
+
+    fun changeTutorialStep(step: Int) {
+        currentTutorialStep = step
+        recordTutorialProgress(step)
+    }
+
+    fun handleTutorialBack() {
+        if (currentTutorialStep > 0) {
+            changeTutorialStep(currentTutorialStep - 1)
+        }
+    }
+
+    fun handleTutorialForward() {
+        if (currentTutorialStep < furthestUnlockedStep) {
+            changeTutorialStep(currentTutorialStep + 1)
+        }
+    }
+
+    fun enterTutorialLesson(screen: AppScreen) {
+        currentTutorialStep = 0
+        furthestUnlockedStep = 0
+        tutorialResetKey1 += 1
+        tutorialResetKey2 += 1
+        tutorialResetKey3 += 1
+        tutorialResetKey4 += 1
+        navigateTo(screen)
+    }
+
+    fun selectTutorialLesson(lesson: Int) {
+        val screen = when (lesson) {
+            1 -> AppScreen.TUTORIAL
+            2 -> AppScreen.TUTORIAL_LESSON_2
+            3 -> AppScreen.TUTORIAL_LESSON_3
+            4 -> AppScreen.TUTORIAL_LESSON_4
+            else -> error("Unknown tutorial lesson: $lesson")
+        }
+        enterTutorialLesson(screen)
+    }
 
     BackHandler(
-        enabled = currentScreen == AppScreen.TUTORIAL ||
+        enabled = currentScreen == AppScreen.TUTORIAL_LESSONS ||
+            currentScreen == AppScreen.TUTORIAL ||
             currentScreen == AppScreen.TUTORIAL_LESSON_2 ||
+        currentScreen == AppScreen.TUTORIAL_LESSON_3 ||
+        currentScreen == AppScreen.TUTORIAL_LESSON_4 ||
+        currentScreen == AppScreen.INFO ||
             currentScreen == AppScreen.NEW_GAME ||
             currentScreen == AppScreen.GAME
     ) {
         when (currentScreen) {
             AppScreen.GAME -> showExitDialog = true
-            AppScreen.NEW_GAME, AppScreen.TUTORIAL, AppScreen.TUTORIAL_LESSON_2 ->
-                navigateTo(AppScreen.HOME)
+            AppScreen.TUTORIAL, AppScreen.TUTORIAL_LESSON_2,
+            AppScreen.TUTORIAL_LESSON_3, AppScreen.TUTORIAL_LESSON_4 ->
+                navigateTo(AppScreen.TUTORIAL_LESSONS)
+            AppScreen.NEW_GAME -> navigateTo(AppScreen.HOME)
+            AppScreen.TUTORIAL_LESSONS -> exitTutorialLessons()
+            AppScreen.INFO -> navigateTo(AppScreen.HOME)
             else -> Unit
         }
     }
@@ -126,17 +228,88 @@ fun TicTacToe2Root() {
 
             AppScreen.HOME -> HomeScreen(
                 onPassAndPlayClick = { navigateTo(AppScreen.NEW_GAME) },
-                onTutorialClick = { navigateTo(AppScreen.TUTORIAL) }
+                onTutorialClick = { startTutorialLessons() },
+                onInfoClick = { navigateTo(AppScreen.INFO) },
+                showTutorialSpotlight = !hasSeenTutorialOnboarding,
+                onSkipTutorialOnboarding = { completeTutorialOnboarding() }
+            )
+
+            AppScreen.INFO -> InfoScreen(
+                onBackToHome = { navigateTo(AppScreen.HOME) }
+            )
+
+            AppScreen.TUTORIAL_LESSONS -> TutorialLessonsScreen(
+                onBackToHome = { exitTutorialLessons() },
+                isOnboardingSpotlight = isTutorialOnboardingFlow && !hasSeenTutorialOnboarding,
+                onSelectLesson = {
+                    if (it == 1 && isTutorialOnboardingFlow) completeTutorialOnboarding()
+                    selectTutorialLesson(it)
+                }
             )
 
             AppScreen.TUTORIAL -> TutorialGameScreen(
-                onBackToHome = { navigateTo(AppScreen.HOME) },
-                onMoveToLesson2 = { navigateTo(AppScreen.TUTORIAL_LESSON_2) }
+                onBackToHome = { navigateTo(AppScreen.TUTORIAL_LESSONS) },
+                onMoveToLesson2 = { enterTutorialLesson(AppScreen.TUTORIAL_LESSON_2) },
+                progress = TutorialProgressControls(
+                    step = currentTutorialStep,
+                    furthestStep = furthestUnlockedStep,
+                    onStepChange = { changeTutorialStep(it) },
+                    onProgress = { recordTutorialProgress(it) },
+                    onProgressReset = { resetTutorialProgress(it) },
+                    onBack = { handleTutorialBack() },
+                    onForward = { handleTutorialForward() },
+                    onReset = { resetTutorialLesson(1) }
+                ),
+                initialLesson = 1,
+                resetKey = tutorialResetKey1
             )
 
             AppScreen.TUTORIAL_LESSON_2 -> TutorialLesson2Screen(
-                onBackToHome = { navigateTo(AppScreen.HOME) },
-                onMoveToLesson3 = { navigateTo(AppScreen.HOME) }
+                onBackToHome = { navigateTo(AppScreen.TUTORIAL_LESSONS) },
+                onMoveToLesson3 = { enterTutorialLesson(AppScreen.TUTORIAL_LESSON_3) },
+                progress = TutorialProgressControls(
+                    step = currentTutorialStep,
+                    furthestStep = furthestUnlockedStep,
+                    onStepChange = { changeTutorialStep(it) },
+                    onProgress = { recordTutorialProgress(it) },
+                    onProgressReset = { resetTutorialProgress(it) },
+                    onBack = { handleTutorialBack() },
+                    onForward = { handleTutorialForward() },
+                    onReset = { resetTutorialLesson(2) }
+                ),
+                resetKey = tutorialResetKey2
+            )
+
+            AppScreen.TUTORIAL_LESSON_3 -> TutorialLesson3Screen(
+                onBackToHome = { navigateTo(AppScreen.TUTORIAL_LESSONS) },
+                onMoveToLesson4 = { enterTutorialLesson(AppScreen.TUTORIAL_LESSON_4) },
+                progress = TutorialProgressControls(
+                    step = currentTutorialStep,
+                    furthestStep = furthestUnlockedStep,
+                    onStepChange = { changeTutorialStep(it) },
+                    onProgress = { recordTutorialProgress(it) },
+                    onProgressReset = { resetTutorialProgress(it) },
+                    onBack = { handleTutorialBack() },
+                    onForward = { handleTutorialForward() },
+                    onReset = { resetTutorialLesson(3) }
+                ),
+                resetKey = tutorialResetKey3
+            )
+
+            AppScreen.TUTORIAL_LESSON_4 -> TutorialLesson4Screen(
+                onBackToHome = { navigateTo(AppScreen.TUTORIAL_LESSONS) },
+                onGoToMainMenu = { navigateTo(AppScreen.HOME) },
+                progress = TutorialProgressControls(
+                    step = currentTutorialStep,
+                    furthestStep = furthestUnlockedStep,
+                    onStepChange = { changeTutorialStep(it) },
+                    onProgress = { recordTutorialProgress(it) },
+                    onProgressReset = { resetTutorialProgress(it) },
+                    onBack = { handleTutorialBack() },
+                    onForward = { handleTutorialForward() },
+                    onReset = { resetTutorialLesson(4) }
+                ),
+                resetKey = tutorialResetKey4
             )
 
             AppScreen.NEW_GAME -> NewGameScreen(

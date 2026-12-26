@@ -39,7 +39,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -136,7 +135,8 @@ fun GameOverDialog(
     xBoxes: Int,
     oBoxes: Int,
     onReplay: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    buttonText: String = "Replay"
 ) {
     val cdClose = stringResource(R.string.cd_close_dialog)
     Dialog(onDismissRequest = onDismiss) {
@@ -222,7 +222,7 @@ fun GameOverDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = GreenAccent)
                     ) {
                         Text(
-                            text = stringResource(R.string.action_replay),
+                            text = buttonText,
                             color = Color.White,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold

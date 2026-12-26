@@ -12,7 +12,7 @@
     <string name="time_rapid">Rapid</string>
     <string name="time_casual">Casual</string>
 
-    <string name="leave_game_title">Leave Game?</string>
+    <string name="leave_game_title">Leave Match?</string>
     <string name="leave_game_message">Your current match progress will be lost.</string>
     <string name="clear_board_title">Clear Board?</string>
     <string name="clear_board_message">Start a fresh match with the same players and timer.</string>
@@ -30,7 +30,6 @@
     <string name="action_new">New</string>
     <string name="action_back">Back</string>
     <string name="action_forward">Forward</string>
-    <string name="action_replay">Replay</string>
 
     <string name="cd_back">Navigate back</string>
     <string name="cd_close_dialog">Close dialog</string>
