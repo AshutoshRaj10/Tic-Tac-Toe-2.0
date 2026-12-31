@@ -1,4 +1,4 @@
-package com.ashutosh.tictactoe2
+﻿package com.aajmove.tictactoe2
 
 import android.os.Bundle
 import android.content.Context
@@ -19,13 +19,14 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import com.ashutosh.tictactoe2.ui.theme.TicTacToe20Theme
+import com.aajmove.tictactoe2.ui.theme.TicTacToe20Theme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -53,7 +54,7 @@ class MainActivity : ComponentActivity() {
 }
 
 enum class AppScreen {
-    SPLASH, HOME, INFO, TUTORIAL_LESSONS, TUTORIAL, TUTORIAL_LESSON_2, TUTORIAL_LESSON_3,
+    SPLASH, HOME, TUTORIAL_LESSONS, TUTORIAL, TUTORIAL_LESSON_2, TUTORIAL_LESSON_3,
     TUTORIAL_LESSON_4, NEW_GAME, GAME
 }
 
@@ -84,6 +85,7 @@ fun TicTacToe2Root() {
     }
 
     var showExitDialog by rememberSaveable { mutableStateOf(false) }
+    var gameSessionId by rememberSaveable { mutableIntStateOf(0) }
     var selectedTimeControlName by rememberSaveable { mutableStateOf(TimeControl.RAPID_10.name) }
     val selectedTimeControl = remember(selectedTimeControlName) {
         runCatching { TimeControl.valueOf(selectedTimeControlName) }.getOrDefault(TimeControl.RAPID_10)
@@ -152,10 +154,13 @@ fun TicTacToe2Root() {
     fun enterTutorialLesson(screen: AppScreen) {
         currentTutorialStep = 0
         furthestUnlockedStep = 0
-        tutorialResetKey1 += 1
-        tutorialResetKey2 += 1
-        tutorialResetKey3 += 1
-        tutorialResetKey4 += 1
+        when (screen) {
+            AppScreen.TUTORIAL -> tutorialResetKey1 += 1
+            AppScreen.TUTORIAL_LESSON_2 -> tutorialResetKey2 += 1
+            AppScreen.TUTORIAL_LESSON_3 -> tutorialResetKey3 += 1
+            AppScreen.TUTORIAL_LESSON_4 -> tutorialResetKey4 += 1
+            else -> Unit
+        }
         navigateTo(screen)
     }
 
@@ -174,9 +179,8 @@ fun TicTacToe2Root() {
         enabled = currentScreen == AppScreen.TUTORIAL_LESSONS ||
             currentScreen == AppScreen.TUTORIAL ||
             currentScreen == AppScreen.TUTORIAL_LESSON_2 ||
-        currentScreen == AppScreen.TUTORIAL_LESSON_3 ||
-        currentScreen == AppScreen.TUTORIAL_LESSON_4 ||
-        currentScreen == AppScreen.INFO ||
+            currentScreen == AppScreen.TUTORIAL_LESSON_3 ||
+            currentScreen == AppScreen.TUTORIAL_LESSON_4 ||
             currentScreen == AppScreen.NEW_GAME ||
             currentScreen == AppScreen.GAME
     ) {
@@ -187,7 +191,6 @@ fun TicTacToe2Root() {
                 navigateTo(AppScreen.TUTORIAL_LESSONS)
             AppScreen.NEW_GAME -> navigateTo(AppScreen.HOME)
             AppScreen.TUTORIAL_LESSONS -> exitTutorialLessons()
-            AppScreen.INFO -> navigateTo(AppScreen.HOME)
             else -> Unit
         }
     }
@@ -229,13 +232,8 @@ fun TicTacToe2Root() {
             AppScreen.HOME -> HomeScreen(
                 onPassAndPlayClick = { navigateTo(AppScreen.NEW_GAME) },
                 onTutorialClick = { startTutorialLessons() },
-                onInfoClick = { navigateTo(AppScreen.INFO) },
                 showTutorialSpotlight = !hasSeenTutorialOnboarding,
                 onSkipTutorialOnboarding = { completeTutorialOnboarding() }
-            )
-
-            AppScreen.INFO -> InfoScreen(
-                onBackToHome = { navigateTo(AppScreen.HOME) }
             )
 
             AppScreen.TUTORIAL_LESSONS -> TutorialLessonsScreen(
@@ -260,7 +258,6 @@ fun TicTacToe2Root() {
                     onForward = { handleTutorialForward() },
                     onReset = { resetTutorialLesson(1) }
                 ),
-                initialLesson = 1,
                 resetKey = tutorialResetKey1
             )
 
@@ -322,25 +319,30 @@ fun TicTacToe2Root() {
                 onPlayerXNameChange = { playerXName = it.take(20) },
                 onPlayerONameChange = { playerOName = it.take(20) },
                 onSwapNames = {
-                    val temp = playerXName
-                    playerXName = playerOName
-                    playerOName = temp
+                    val normalizedX = playerXName.ifBlank { defaultPlayer1 }
+                    val normalizedO = playerOName.ifBlank { defaultPlayer2 }
+                    playerXName = normalizedO
+                    playerOName = normalizedX
                 },
                 onBackClick = { navigateTo(AppScreen.HOME) },
                 onStartGameClick = {
                     if (playerXName.isBlank()) playerXName = defaultPlayer1
                     if (playerOName.isBlank()) playerOName = defaultPlayer2
+                    gameSessionId += 1
                     navigateTo(AppScreen.GAME)
                 }
             )
 
-            AppScreen.GAME -> GameScreen(
-                timeControl = selectedTimeControl,
-                startingPlayer = startingPlayer,
-                playerXName = playerXName.ifBlank { defaultPlayer1 },
-                playerOName = playerOName.ifBlank { defaultPlayer2 },
-                onExitToMenu = { showExitDialog = true }
-            )
+            AppScreen.GAME -> key(gameSessionId) {
+                GameScreen(
+                    timeControl = selectedTimeControl,
+                    startingPlayer = startingPlayer,
+                    playerXName = playerXName.ifBlank { defaultPlayer1 },
+                    playerOName = playerOName.ifBlank { defaultPlayer2 },
+                    onExitToMenu = { showExitDialog = true }
+                )
+            }
         }
     }
 }
+

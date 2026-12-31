@@ -1,4 +1,4 @@
-package com.ashutosh.tictactoe2
+package com.aajmove.tictactoe2
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

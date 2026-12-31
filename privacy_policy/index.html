@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Tic Tac Toe 2.0</title>
+  <meta name="description" content="Official Privacy Policy for Tic Tac Toe 2.0 (com.aajmove.tictactoe2), covering local game data, Firebase Analytics, Firebase Crashlytics, and Firebase Performance Monitoring." />
+  <style>
+    :root {
+      --bg-top: #0B1214;
+      --bg-mid: #132226;
+      --bg-low: #213A40;
+      --bg-bottom: #2D4F56;
+      --surface: rgba(255, 255, 255, 0.06);
+      --surface-strong: rgba(255, 255, 255, 0.09);
+      --border: rgba(255, 255, 255, 0.15);
+      --text: #FFFFFF;
+      --muted: #C2BFB9;
+      --accent: #3A7CA5;
+      --x-color: #4FC3F7;
+      --o-color: #FF8A65;
+      --ok-bg: rgba(79, 195, 247, 0.12);
+      --ok-border: rgba(79, 195, 247, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      color: var(--text);
+      background: linear-gradient(170deg, var(--bg-top) 0%, var(--bg-mid) 35%, var(--bg-low) 72%, var(--bg-bottom) 100%);
+      overflow-x: hidden;
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 36px 20px 72px;
+    }
+
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 32px 28px;
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .logo-wrap {
+      width: 68px;
+      height: 68px;
+      border-radius: 16px;
+      background: linear-gradient(160deg, #0B1214 0%, #213A40 100%);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .brand h1 {
+      font-size: clamp(1.55rem, 3vw, 2.1rem);
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      line-height: 1.2;
+    }
+
+    .brand .subtitle {
+      color: var(--muted);
+      font-size: 0.96rem;
+      margin-top: 4px;
+    }
+
+    .meta-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .pill {
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .pill strong {
+      color: #FFFFFF;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .summary-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 18px 16px;
+    }
+
+    .summary-card .tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--x-color);
+      background: var(--ok-bg);
+      border: 1px solid var(--ok-border);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .summary-card.orange .tag {
+      color: var(--o-color);
+      background: rgba(255, 138, 101, 0.12);
+      border-color: rgba(255, 138, 101, 0.35);
+    }
+
+    .summary-card h2 {
+      font-size: 1.04rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .summary-card p {
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .content-layout {
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+
+    @media (max-width: 780px) {
+      .content-layout {
+        grid-template-columns: 1fr;
+      }
+      .toc {
+        position: static !important;
+      }
+    }
+
+    .toc {
+      position: sticky;
+      top: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px 18px;
+    }
+
+    .toc-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--x-color);
+      margin-bottom: 12px;
+    }
+
+    .toc ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .toc a {
+      display: block;
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 0.9rem;
+      padding: 6px 10px;
+      border-radius: 8px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .toc a:hover {
+      background: var(--surface-strong);
+      color: #FFFFFF;
+    }
+
+    .policy-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 30px 28px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28);
+    }
+
+    .policy-section + .policy-section {
+      margin-top: 28px;
+      padding-top: 26px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .policy-section h2 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #FFFFFF;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sec-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: rgba(58, 124, 165, 0.35);
+      border: 1px solid rgba(79, 195, 247, 0.35);
+      color: var(--x-color);
+      font-size: 0.85rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .policy-section p {
+      color: #E5E3DE;
+      font-size: 0.97rem;
+      margin-bottom: 12px;
+    }
+
+    .policy-section p:last-child {
+      margin-bottom: 0;
+    }
+
+    .policy-section ul {
+      margin: 10px 0 12px 20px;
+      color: #E5E3DE;
+      font-size: 0.96rem;
+    }
+
+    .policy-section li {
+      margin-bottom: 8px;
+    }
+
+    .policy-section a {
+      color: var(--x-color);
+      text-decoration: none;
+    }
+
+    .policy-section a:hover {
+      text-decoration: underline;
+    }
+
+    .highlight-box {
+      margin-top: 12px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: rgba(79, 195, 247, 0.08);
+      border: 1px solid rgba(79, 195, 247, 0.25);
+      color: #E5F6FD;
+      font-size: 0.93rem;
+    }
+
+    .contact-card {
+      margin-top: 14px;
+      padding: 18px 20px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .contact-card a {
+      color: var(--x-color);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .contact-card a:hover {
+      text-decoration: underline;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88em;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--x-color);
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 30px;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    @media print {
+      body {
+        background: #FFFFFF;
+        color: #111111;
+      }
+      .hero, .summary-card, .toc, .policy-card, .contact-card, .highlight-box {
+        background: #FFFFFF !important;
+        color: #111111 !important;
+        border-color: #CCCCCC !important;
+        box-shadow: none !important;
+      }
+      .toc { display: none; }
+      .content-layout { grid-template-columns: 1fr; }
+      .policy-section p, .policy-section li, .subtitle, .pill, footer {
+        color: #222222 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="hero">
+      <div class="brand">
+        <div class="logo-wrap" aria-hidden="true">
+          <svg width="48" height="48" viewBox="0 0 200 200">
+            <path id="serrated" fill="none" stroke="#FFFFFF" stroke-width="6.5" stroke-linejoin="round"></path>
+            <circle cx="100" cy="100" r="74" fill="none" stroke="#FFFFFF" stroke-width="11"></circle>
+            <line x1="66" y1="66" x2="134" y2="134" stroke="#4FC3F7" stroke-width="17" stroke-linecap="round"></line>
+            <line x1="134" y1="66" x2="66" y2="134" stroke="#4FC3F7" stroke-width="17" stroke-linecap="round"></line>
+          </svg>
+        </div>
+        <div>
+          <h1>Privacy Policy</h1>
+          <div class="subtitle">Tic Tac Toe 2.0 — Ultimate 9×9 Strategy Game</div>
+        </div>
+      </div>
+
+      <div class="meta-pills">
+        <span class="pill">App ID: <strong>com.aajmove.tictactoe2</strong></span>
+        <span class="pill">Effective: <strong>December 30, 2026</strong></span>
+      </div>
+    </header>
+
+    <section class="summary-grid" aria-label="Google Play Data Safety Summary">
+      <div class="summary-card">
+        <span class="tag">No Accounts</span>
+        <h2>No Personal Profile</h2>
+        <p>No sign-up, login, email, phone number, contacts, or precise GPS location required.</p>
+      </div>
+      <div class="summary-card orange">
+        <span class="tag">Firebase Diagnostics</span>
+        <h2>Analytics &amp; Stability</h2>
+        <p>Uses Google Firebase Analytics, Crashlytics, and Performance to fix bugs and improve speed.</p>
+      </div>
+      <div class="summary-card">
+        <span class="tag">Ad-Free</span>
+        <h2>No Ads Shown</h2>
+        <p>The app does not display third-party advertisements and never sells user data.</p>
+      </div>
+      <div class="summary-card orange">
+        <span class="tag">On-Device Play</span>
+        <h2>Local Game State</h2>
+        <p>Player names, match history, and tutorial progress stay locally on your device.</p>
+      </div>
+    </section>
+
+    <div class="content-layout">
+      <nav class="toc" aria-label="Table of Contents">
+        <div class="toc-title">Contents</div>
+        <ul>
+          <li><a href="#overview">1. Overview</a></li>
+          <li><a href="#firebase">2. Firebase Services &amp; Data</a></li>
+          <li><a href="#not-collected">3. Information We Do Not Collect</a></li>
+          <li><a href="#local-storage">4. Local On-Device Storage</a></li>
+          <li><a href="#permissions">5. Permissions &amp; External Links</a></li>
+          <li><a href="#children">6. Children's Privacy</a></li>
+          <li><a href="#controls">7. Retention, Controls &amp; Deletion</a></li>
+          <li><a href="#changes">8. Policy Updates</a></li>
+          <li><a href="#contact">9. Contact Us</a></li>
+        </ul>
+      </nav>
+
+      <main class="policy-card">
+        <section id="overview" class="policy-section">
+          <h2><span class="sec-num">1</span> Overview</h2>
+          <p>
+            This Privacy Policy explains how <strong>Tic Tac Toe 2.0</strong> (package name
+            <code>com.aajmove.tictactoe2</code>) collects, uses, and protects information when you
+            use our Android application.
+          </p>
+          <p>
+            Tic Tac Toe 2.0 is a Pass &amp; Play strategy game with an interactive tutorial. We do
+            not require user accounts, we do not show advertisements, and we never sell personal data.
+            We integrate Google Firebase services strictly for app analytics, crash reporting, and
+            performance monitoring.
+          </p>
+        </section>
+
+        <section id="firebase" class="policy-section">
+          <h2><span class="sec-num">2</span> Firebase Services &amp; Diagnostic Data</h2>
+          <p>
+            To understand general app usage, detect crashes, and optimize app startup and screen
+            performance, Tic Tac Toe 2.0 uses the following Google Firebase SDKs:
+          </p>
+          <ul>
+            <li>
+              <strong>Firebase Analytics:</strong> Automatically collects aggregated app usage and
+              diagnostic signals, such as app opens, session duration, basic device/OS information
+              (device model, Android version, language, app version), approximate region/country
+              derived from IP address (not precise GPS), and app instance / advertising identifiers
+              (where enabled on the device).
+            </li>
+            <li>
+              <strong>Firebase Crashlytics:</strong> Automatically collects crash reports, stack
+              traces, Crashlytics installation UUIDs, and device state metadata (OS version, free
+              memory, orientation) when an unexpected error or crash occurs, helping us fix bugs.
+            </li>
+            <li>
+              <strong>Firebase Performance Monitoring:</strong> Automatically collects anonymized
+              performance metrics such as app launch times, screen rendering smoothness, and device
+              resource/network latency metrics.
+            </li>
+          </ul>
+          <p>
+            All data processed by Firebase is transmitted encrypted over HTTPS and handled by Google
+            LLC under the
+            <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>
+            and
+            <a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener noreferrer">Firebase Privacy and Security documentation</a>.
+          </p>
+        </section>
+
+        <section id="not-collected" class="policy-section">
+          <h2><span class="sec-num">3</span> Information We Do Not Collect</h2>
+          <p>Tic Tac Toe 2.0 does <strong>not</strong> ask for or collect:</p>
+          <ul>
+            <li>Your real name, email address, phone number, password, or account credentials.</li>
+            <li>Precise GPS location, contacts, photos, files, camera, or microphone recordings.</li>
+            <li>Payment or financial information.</li>
+            <li>Custom player display names typed inside the <em>New Game</em> screen (these stay strictly in local memory).</li>
+          </ul>
+        </section>
+
+        <section id="local-storage" class="policy-section">
+          <h2><span class="sec-num">4</span> Local On-Device Storage</h2>
+          <p>
+            Gameplay and preferences stay locally inside Android's private app sandbox on your device:
+          </p>
+          <ul>
+            <li>
+              <strong>Tutorial Onboarding Flag:</strong> A local preference
+              (<code>has_seen_tutorial_onboarding</code> stored in private
+              <code>tutorial_onboarding</code> preferences) remembers whether you have viewed or
+              skipped the first-launch tutorial spotlight.
+            </li>
+            <li>
+              <strong>Match State, Clocks &amp; Haptics:</strong> Custom player names (such as
+              "Player 1" and "Player 2"), timer presets (Blitz, Rapid, Casual), move history, local
+              monotonic timers (<code>SystemClock.elapsedRealtime()</code>), and touch haptic
+              feedback operate purely locally on your device.
+            </li>
+          </ul>
+          <div class="highlight-box">
+            Standard Android Auto Backup (<code>android:allowBackup="true"</code>) may back up local
+            app preferences to your personal Android Google backup depending on your device settings.
+          </div>
+        </section>
+
+        <section id="permissions" class="policy-section">
+          <h2><span class="sec-num">5</span> App Permissions &amp; External Links</h2>
+          <p>
+            Tic Tac Toe 2.0 declares only standard network permissions in its manifest:
+          </p>
+          <ul>
+            <li>
+              <code>INTERNET</code> and <code>ACCESS_NETWORK_STATE</code>: Used by the integrated
+              Firebase SDKs to securely send analytics, crash reports, and performance metrics when
+              network connectivity is available, and to open the Privacy Policy in your browser.
+            </li>
+          </ul>
+          <p>
+            The app requests <strong>no</strong> sensitive runtime permissions (no camera, location,
+            storage, contacts, or microphone). Tapping the <em>Privacy Policy</em> button on the
+            Home screen opens this page in your device's default browser, which is governed by your
+            browser's own privacy practices.
+          </p>
+        </section>
+
+        <section id="children" class="policy-section">
+          <h2><span class="sec-num">6</span> Children's Privacy</h2>
+          <p>
+            Tic Tac Toe 2.0 is a general-audience strategy game and does not knowingly collect
+            personally identifiable information from children under 13 (or the applicable age in
+            your region). The app has no chat, no social features, and no ads. If you believe a
+            child has provided personal information, please contact us so we can address it promptly.
+          </p>
+        </section>
+
+        <section id="controls" class="policy-section">
+          <h2><span class="sec-num">7</span> Data Retention, Controls &amp; Deletion</h2>
+          <p>
+            Local app preferences remain on your device until you clear the app's storage in Android
+            Settings or uninstall Tic Tac Toe 2.0. Diagnostic and analytics data in Firebase is
+            retained according to Google Firebase's standard retention schedules (typically 2 to 14
+            months for analytics/crash data) solely for app stability and improvement.
+          </p>
+          <p>
+            You can also reset or delete your device's Advertising ID at any time via Android
+            <strong>Settings &rarr; Google &rarr; Ads</strong> (or <strong>Privacy &rarr; Ads</strong>).
+          </p>
+        </section>
+
+        <section id="changes" class="policy-section">
+          <h2><span class="sec-num">8</span> Changes to This Privacy Policy</h2>
+          <p>
+            We may update this Privacy Policy from time to time if new features or SDKs are added.
+            Any updates will be posted on this page with an updated Effective Date.
+          </p>
+        </section>
+
+        <section id="contact" class="policy-section">
+          <h2><span class="sec-num">9</span> Contact Us</h2>
+          <p>
+            If you have any questions or privacy requests regarding Tic Tac Toe 2.0, please contact
+            the developer:
+          </p>
+          <div class="contact-card">
+            <div><strong>App:</strong> Tic Tac Toe 2.0 (<code>com.aajmove.tictactoe2</code>)</div>
+            <div><strong>Developer Email:</strong> <a href="mailto:support@aajmove.com">support@aajmove.com</a></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer>
+      &copy; 2026 Tic Tac Toe 2.0. All rights reserved.
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const teeth = 24, cx = 100, cy = 100, rMax = 96;
+      let d = '';
+      for (let i = 0; i < teeth * 2; i++) {
+        const a = (i * Math.PI) / teeth;
+        const r = (i % 2 === 0) ? rMax * 0.96 : rMax * 0.87;
+        d += (i === 0 ? 'M' : 'L') + (cx + r * Math.cos(a)).toFixed(2) + ',' + (cy + r * Math.sin(a)).toFixed(2) + ' ';
+      }
+      d += 'Z';
+      const el = document.getElementById('serrated');
+      if (el) el.setAttribute('d', d);
+    })();
+  </script>
+</body>
+</html>
+```

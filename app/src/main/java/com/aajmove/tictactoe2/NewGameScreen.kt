@@ -1,4 +1,4 @@
-package com.ashutosh.tictactoe2
+﻿package com.aajmove.tictactoe2
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -497,7 +497,7 @@ private fun PlayerNameRow(
 
         BasicTextField(
             value = name,
-            onValueChange = { if (it.length <= 20) onNameChange(it) },
+            onValueChange = { onNameChange(it.take(20)) },
             singleLine = true,
             cursorBrush = SolidColor(symbolColor),
             textStyle = TextStyle(
@@ -591,3 +591,4 @@ fun TimeCategoryRow(
         }
     }
 }
+

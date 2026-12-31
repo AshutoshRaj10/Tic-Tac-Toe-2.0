@@ -1,15 +1,9 @@
-package com.ashutosh.tictactoe2
+﻿package com.aajmove.tictactoe2
 
-import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,11 +16,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -60,8 +54,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -72,13 +64,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.net.toUri
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -89,30 +79,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-
-private val GitHubIcon: ImageVector by lazy {
-    val pathData = "M12 0.297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385" +
-        ".6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61" +
-        "C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729" +
-        " 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998" +
-        ".108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93" +
-        " 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23" +
-        ".96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23" +
-        ".645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92" +
-        ".42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57" +
-        "C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
-
-    ImageVector.Builder(
-        name = "GitHub",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f
-    ).addPath(
-        pathData = PathParser().parsePathString(pathData).toNodes(),
-        fill = androidx.compose.ui.graphics.SolidColor(Color.White)
-    ).build()
-}
 
 /**
  * Custom-drawn serrated X-circle logo and tire that cross-fade mid-spin.
@@ -337,7 +303,6 @@ fun SplashScreen(onFinished: () -> Unit) {
 fun HomeScreen(
     onPassAndPlayClick: () -> Unit,
     onTutorialClick: () -> Unit = {},
-    onInfoClick: () -> Unit = {},
     showTutorialSpotlight: Boolean = false,
     onSkipTutorialOnboarding: () -> Unit = {}
 ) {
@@ -356,7 +321,6 @@ fun HomeScreen(
             interactive = true,
             onPassAndPlayClick = onPassAndPlayClick,
             onTutorialClick = onTutorialClick,
-            onInfoClick = onInfoClick,
             tutorialSpotlight = showTutorialSpotlight,
             onTutorialButtonBoundsChanged = { tutorialButtonBounds = it }
         )
@@ -455,7 +419,6 @@ private fun HomeContent(
     onPassAndPlayClick: () -> Unit,
     modifier: Modifier = Modifier,
     onTutorialClick: () -> Unit = {},
-    onInfoClick: () -> Unit = {},
     tutorialSpotlight: Boolean = false,
     onTutorialButtonBoundsChanged: (Rect) -> Unit = {}
 ) {
@@ -541,56 +504,41 @@ private fun HomeContent(
                     )
                 }
 
-                Row(
+                Box(
                     modifier = Modifier
                         .widthIn(max = MAX_CONTENT_WIDTH_DP.dp)
-                        .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 72.dp)
-                            .clip(cardShape)
-                            .background(GlassColor)
-                            .border(1.dp, GlassBorderColor, cardShape)
-                            .clickable(
-                                enabled = interactive && !tutorialSpotlight,
-                                onClick = {
-                                    runCatching {
-                                        uriHandler.openUri("https://github.com/AshutoshRaj10/Tic-Tac-Toe-2.0")
-                                    }.onFailure {
-                                        Toast.makeText(context, "No browser is available.", Toast.LENGTH_SHORT).show()
-                                    }
+                        .fillMaxWidth()
+                        .heightIn(min = 62.dp)
+                        .clip(cardShape)
+                        .background(GlassColor)
+                        .border(1.dp, GlassBorderColor, cardShape)
+                        .clickable(
+                            enabled = interactive && !tutorialSpotlight,
+                            onClick = {
+                                runCatching {
+                                    uriHandler.openUri("https://sites.google.com/view/tictactoea/home")
+                                }.onFailure {
+                                    Toast.makeText(context, "No browser is available.", Toast.LENGTH_SHORT).show()
                                 }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = GitHubIcon,
-                            contentDescription = "GitHub",
-                            tint = Color.White,
-                            modifier = Modifier.size(30.dp)
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 72.dp)
-                            .clip(cardShape)
-                            .background(GlassColor)
-                            .border(1.dp, GlassBorderColor, cardShape)
-                            .clickable(
-                                enabled = interactive && !tutorialSpotlight,
-                                onClick = onInfoClick
-                            ),
-                        contentAlignment = Alignment.Center
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Info,
-                            contentDescription = "Info",
+                            contentDescription = "Privacy Policy",
                             tint = Color.White,
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Text(
+                            text = "Privacy Policy",
+                            color = Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -629,227 +577,24 @@ private fun HomeContent(
             }
         }
 
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopCenter)
-            ) {
-                header()
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.Center),
-                contentAlignment = Alignment.Center
-            ) {
-                buttonGroup()
-            }
+            header()
+            Spacer(modifier = Modifier.weight(1f, fill = true))
+            Spacer(modifier = Modifier.height(20.dp))
+            buttonGroup()
+            Spacer(modifier = Modifier.weight(1f, fill = true))
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
 
-@Composable
-internal fun InfoScreen(onBackToHome: () -> Unit) {
-    var termsExpanded by remember { mutableStateOf(false) }
-    var privacyExpanded by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-    val supportEmail = "aashutoshraj2004@gmail.com"
-    val openSupportEmail = {
-        val intent = Intent(Intent.ACTION_SENDTO).apply {
-            data = "mailto:$supportEmail".toUri()
-            putExtra(Intent.EXTRA_SUBJECT, "Tic Tac Toe 2.0 Support")
-        }
-        runCatching {
-            context.startActivity(intent)
-        }.onFailure {
-            Toast.makeText(context, "No email app is available.", Toast.LENGTH_SHORT).show()
-        }
-    }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(BgGradient)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 6.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = MAX_CONTENT_WIDTH_DP.dp)
-                .fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            GameTopBar(
-                isLive = true,
-                timeControlLabel = "Info",
-                onExitToMenu = onBackToHome
-            )
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                InfoExpandableSection(
-                    title = "Terms & Conditions",
-                    expanded = termsExpanded,
-                    onToggle = { termsExpanded = !termsExpanded }
-                ) {
-                    Text(
-                        text = "By using Tic Tac Toe 2.0, you agree to the following terms:",
-                        color = MutedText,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp
-                    )
-                    InfoBullet("Free to play offline for personal entertainment.")
-                    InfoBullet("Design, code, and branding belong to Ashutosh Raj.")
-                    InfoBullet("Provided \"as is\" without warranties of any kind.")
-                    InfoBullet("Features or terms may be updated in future releases.")
-                }
-
-                InfoExpandableSection(
-                    title = "Privacy Policy",
-                    expanded = privacyExpanded,
-                    onToggle = { privacyExpanded = !privacyExpanded }
-                ) {
-                    Text(
-                        text = "Tic Tac Toe 2.0 runs 100% offline with zero personal data collection, analytics, ads, or accounts.",
-                        color = MutedText,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp
-                    )
-                    InfoBullet("Local storage: Saves only a single SharedPreferences flag to remember if the first-time tutorial prompt was seen or skipped.")
-                    InfoBullet("Removal: Clearing app storage or uninstalling deletes this flag immediately.")
-                    InfoBullet("No tracking: No third-party trackers, SDKs, or external servers are used.")
-                    InfoBullet("Children's privacy: No data is collected from users of any age, including children under 13.")
-                    InfoBullet(
-                        text = "Contact: For privacy questions or support, email $supportEmail.",
-                        modifier = Modifier.clickable { openSupportEmail() }
-                    )
-
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = "Created by Ashutosh Raj",
-                    color = MutedText,
-                    fontSize = 14.sp,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "Support: $supportEmail",
-                    color = MutedText,
-                    fontSize = 13.sp,
-                    textDecoration = TextDecoration.Underline,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.clickable { openSupportEmail() }
-                )
-            }
-
-        }
-    }
-}
-
-@Composable
-private fun InfoBullet(
-    text: String,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Text(
-            text = "•",
-            color = Color.White,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = text,
-            color = MutedText,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-@Composable
-private fun InfoExpandableSection(
-    title: String,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
-) {
-    val cardShape = RoundedCornerShape(14.dp)
-    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .clip(cardShape)
-                .background(GlassColor)
-                .border(1.dp, GlassBorderColor, cardShape)
-                .clickable(onClick = onToggle)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = title,
-                color = Color.White,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = if (expanded) "▲" else "▼",
-                color = MutedText,
-                fontSize = 14.sp,
-                modifier = Modifier.padding(start = 8.dp)
-            )
-        }
-
-        AnimatedVisibility(
-            visible = expanded,
-            enter = expandVertically(
-                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)
-            ) + fadeIn(animationSpec = tween(150)),
-            exit = shrinkVertically(
-                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)
-            ) + fadeOut(animationSpec = tween(120))
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp)
-                    .clip(cardShape)
-                    .background(GlassColor)
-                    .border(1.dp, GlassBorderColor, cardShape)
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                content = content
-            )
-        }
-    }
-}
 

@@ -55,7 +55,7 @@ class BaselineProfileGenerator {
             pressHome()
             val intent = android.content.Intent(android.content.Intent.ACTION_MAIN).apply {
                 addCategory(android.content.Intent.CATEGORY_LAUNCHER)
-                setClassName(packageName, "com.ashutosh.tictactoe2.MainActivity")
+                setClassName(packageName, "com.aajmove.tictactoe2.MainActivity")
                 addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
             }
             androidx.test.platform.app.InstrumentationRegistry

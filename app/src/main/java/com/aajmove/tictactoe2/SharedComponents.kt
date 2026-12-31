@@ -1,4 +1,4 @@
-package com.ashutosh.tictactoe2
+﻿package com.aajmove.tictactoe2
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -7,16 +7,27 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -24,6 +35,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -66,6 +78,7 @@ internal fun ConfirmActionDialog(
                 .clip(RoundedCornerShape(20.dp))
                 .background(DialogSurface)
                 .border(0.5.dp, GlassBorderColor, RoundedCornerShape(20.dp))
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 20.dp)
         ) {
             Text(
@@ -169,6 +182,7 @@ fun GameOverDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
                         .padding(start = 24.dp, end = 24.dp, top = 36.dp, bottom = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -467,3 +481,146 @@ fun RapidIcon(
         drawPath(hand, color = color)
     }
 }
+
+/**
+ * Shared 3x3 grid of [BigBox]es used by both the live match screen and tutorial lessons.
+ */
+@Composable
+internal fun UltimateBoardGrid(
+    gameState: GameState,
+    isBigBoxPlayable: (Int) -> Boolean,
+    onCellClick: (bigIndex: Int, smallIndex: Int) -> Unit,
+    modifier: Modifier = Modifier,
+    highlightLines: (Int) -> Boolean = { false },
+    boxContentAlpha: ((Int, SmallBoard) -> Float)? = null,
+    allowedCell: Pair<Int, Int>? = null,
+    overlay: (@Composable BoxScope.() -> Unit)? = null
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.04f))
+            .border(1.dp, GlassBorderColor, RoundedCornerShape(14.dp))
+            .padding(4.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            for (bigRow in 0..2) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    for (bigCol in 0..2) {
+                        val bigIndex = bigRow * 3 + bigCol
+                        val smallBoard = gameState.boards[bigIndex]
+                        val targetAlpha = boxContentAlpha?.invoke(bigIndex, smallBoard) ?: when {
+                            smallBoard.status == BoardStatus.DRAW -> 0.35f
+                            smallBoard.status.isFinished() -> 0.25f
+                            gameState.isBoardPlayable(bigIndex) -> 1f
+                            else -> 0.32f
+                        }
+                        val contentAlpha by animateFloatAsState(
+                            targetValue = targetAlpha,
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                            label = "boxAlpha"
+                        )
+                        BigBox(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            bigIndex = bigIndex,
+                            smallBoard = smallBoard,
+                            isPlayable = isBigBoxPlayable(bigIndex),
+                            highlightLines = highlightLines(bigIndex),
+                            contentAlpha = contentAlpha,
+                            lastMove = gameState.lastMove,
+                            onCellClick = { smallIndex -> onCellClick(bigIndex, smallIndex) },
+                            allowedCell = allowedCell
+                        )
+                    }
+                }
+            }
+        }
+        overlay?.invoke(this)
+    }
+}
+
+/**
+ * Shared responsive portrait/landscape scaffold for the game and tutorial lesson screens.
+ */
+@Composable
+internal fun MatchScreenScaffold(
+    topBar: @Composable () -> Unit,
+    playerOBar: @Composable () -> Unit,
+    playerXBar: @Composable () -> Unit,
+    bottomActionBar: @Composable () -> Unit,
+    boardContent: @Composable (Modifier) -> Unit,
+    modifier: Modifier = Modifier,
+    middleBanner: (@Composable () -> Unit)? = null,
+    boardModifier: Modifier = Modifier
+) {
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .background(BgGradient)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        val isLandscapeCompact = maxWidth > maxHeight * 1.1f
+
+        if (isLandscapeCompact) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                boardContent(
+                    boardModifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+                Column(
+                    modifier = Modifier
+                        .widthIn(min = 240.dp, max = 360.dp)
+                        .weight(0.85f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    topBar()
+                    playerOBar()
+                    middleBanner?.invoke()
+                    playerXBar()
+                    bottomActionBar()
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = MAX_CONTENT_WIDTH_DP.dp)
+                    .fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                topBar()
+                playerOBar()
+                middleBanner?.invoke()
+                boardContent(
+                    boardModifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                )
+                playerXBar()
+                bottomActionBar()
+            }
+        }
+    }
+}
+

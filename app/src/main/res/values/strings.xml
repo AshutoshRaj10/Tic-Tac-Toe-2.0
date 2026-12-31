@@ -1,6 +1,6 @@
-<resources>
-    <string name="app_name">Tic Tac Toe 2.0</string>
-    <string name="app_title_caps">TIC-TAC-TOE 2.0</string>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="app_name">Tic Tac Toe</string>
+    <string name="app_title_caps">TIC-TAC-TOE</string>
     <string name="pass_and_play">Pass and Play</string>
 
     <string name="new_game">New Game</string>
@@ -44,8 +44,8 @@
     <string name="cd_start_with_format">Start with %1$s</string>
     <string name="cd_cell_empty_format">Board %1$d, cell %2$d, empty</string>
     <string name="cd_cell_taken_format">Board %1$d, cell %2$d, %3$s</string>
-    <string name="cd_board_won_format">Board %1$d won by %2$s</string>
-    <string name="cd_board_draw_format">Board %1$d drawn</string>
+    <string name="cd_board_won_format" tools:ignore="PluralsCandidate">Board %1$d won by %2$s</string>
+    <string name="cd_board_draw_format" tools:ignore="PluralsCandidate">Board %1$d drawn</string>
     <string name="cd_active_turn_format">%1$s active turn</string>
     <string name="cd_player_clock_format">%1$s remaining time %2$s</string>
     <string name="cd_time_option_format">%1$s, %2$s</string>

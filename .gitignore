@@ -14,3 +14,14 @@
 .cxx
 local.properties
 .idea/
+.kotlin/
+**/build/
+app/release/
+*.apk
+*.aab
+*.jks
+*.keystore
+keystore.properties
+key.properties
+app/google-services.json
+Thumbs.db

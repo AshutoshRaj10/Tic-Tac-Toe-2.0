@@ -1,4 +1,4 @@
-package com.ashutosh.tictactoe2
+﻿package com.aajmove.tictactoe2
 
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -32,3 +32,4 @@ internal val GlassColor = Color.White.copy(alpha = 0.07f)
 internal val GlassBorderColor = Color.White.copy(alpha = 0.16f)
 
 internal const val MAX_CONTENT_WIDTH_DP = 560
+

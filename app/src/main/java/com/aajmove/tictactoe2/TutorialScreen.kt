@@ -1,8 +1,6 @@
-package com.ashutosh.tictactoe2
+﻿package com.aajmove.tictactoe2
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -13,7 +11,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -279,12 +276,11 @@ internal fun TutorialGameScreen(
     onBackToHome: () -> Unit,
     onMoveToLesson2: () -> Unit,
     progress: TutorialProgressControls,
-    initialLesson: Int = 1,
     resetKey: Int = 0
 ) {
-    var computerMovePlayed by rememberSaveable(initialLesson, resetKey) { mutableStateOf(false) }
-    var showBox7AfterComputerMove by rememberSaveable(initialLesson, resetKey) { mutableStateOf(false) }
-    var encodedMoves by rememberSaveable(initialLesson, resetKey) { mutableStateOf(listOf<Int>()) }
+    var computerMovePlayed by rememberSaveable(resetKey) { mutableStateOf(false) }
+    var showBox7AfterComputerMove by rememberSaveable(resetKey) { mutableStateOf(false) }
+    var encodedMoves by rememberSaveable(resetKey) { mutableStateOf(listOf<Int>()) }
     val stepIndex = progress.step
     val visibleMoveCount = when (stepIndex) {
         in 0..2 -> 0
@@ -299,26 +295,23 @@ internal fun TutorialGameScreen(
 
     LaunchedEffect(stepIndex) {
         if (stepIndex == 4) {
-            computerMovePlayed = false
-            showBox7AfterComputerMove = false
-            delay(300.milliseconds)
-            val currentHistory = GameEngine.replayHistory(Player.X, encodedMoves.take(2))
-            if (currentHistory.size == 2) {
-                val currentState = currentHistory.last()
-                val computerMove = GameEngine.makeMove(currentState, 0, 7)
-                check(computerMove != currentState) { "Tutorial computer move (0, 7) was not legal." }
-                if (encodedMoves.size < 2) {
-                    encodedMoves = encodedMoves + (0 * 9 + 7)
+            val alreadyHasComputerMove = encodedMoves.getOrNull(1) == 0 * 9 + 7
+            computerMovePlayed = alreadyHasComputerMove
+            showBox7AfterComputerMove = alreadyHasComputerMove
+            if (!alreadyHasComputerMove) {
+                delay(300.milliseconds)
+                val currentHistory = GameEngine.replayHistory(Player.X, encodedMoves.take(1))
+                if (currentHistory.size == 2) {
+                    val currentState = currentHistory.last()
+                    val computerMove = GameEngine.makeMove(currentState, 0, 7)
+                    check(computerMove != currentState) { "Tutorial computer move (0, 7) was not legal." }
+                    encodedMoves = encodedMoves.take(1) + (0 * 9 + 7)
                 }
-            } else {
-                check(
-                    currentHistory.size == 3 && currentHistory.last().lastMove == (0 to 7)
-                ) { "Tutorial history is invalid at the computer move." }
+                computerMovePlayed = true
+                progress.onProgress(5)
+                delay(650.milliseconds)
+                showBox7AfterComputerMove = true
             }
-            computerMovePlayed = true
-            progress.onProgress(5)
-            delay(650.milliseconds)
-            showBox7AfterComputerMove = true
         } else {
             computerMovePlayed = false
             showBox7AfterComputerMove = false
@@ -372,15 +365,19 @@ internal fun TutorialGameScreen(
         if (updatedState == gameState) return
 
         val encodedMove = bigIndex * 9 + smallIndex
-        val previousFutureMove = encodedMoves.getOrNull(visibleMoveCount)
-        val branchedHistory = stepIndex == 5 && previousFutureMove != encodedMove
-        encodedMoves = encodedMoves.take(visibleMoveCount) + encodedMove
-        if (branchedHistory) {
-            progress.onProgressReset(stepIndex + 1)
-        }
         if (stepIndex == 2) {
+            if (encodedMoves.firstOrNull() != encodedMove) {
+                encodedMoves = listOf(encodedMove)
+                progress.onProgressReset(3)
+            }
             progress.onStepChange(3)
         } else {
+            val previousFutureMove = encodedMoves.getOrNull(visibleMoveCount)
+            val branchedHistory = previousFutureMove != encodedMove
+            encodedMoves = encodedMoves.take(visibleMoveCount) + encodedMove
+            if (branchedHistory) {
+                progress.onProgressReset(stepIndex + 1)
+            }
             progress.onStepChange(6)
         }
     }
@@ -391,56 +388,20 @@ internal fun TutorialGameScreen(
             contentAlignment = Alignment.Center
         ) {
             val boardSide = minOf(maxWidth, maxHeight)
-            Box(
-                modifier = Modifier.size(boardSide)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color.White.copy(alpha = 0.04f))
-                        .border(1.dp, GlassBorderColor, RoundedCornerShape(14.dp))
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        for (bigRow in 0..2) {
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                for (bigCol in 0..2) {
-                                    val bigIndex = bigRow * 3 + bigCol
-                                    val canPlayHere =
-                                        (stepIndex == 2 && bigIndex == 8) ||
-                                            (stepIndex == 5 && bigIndex == 7)
-                                    val isPlayable = canPlayHere &&
-                                        gameState.isBoardPlayable(bigIndex)
-                                    BigBox(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxHeight(),
-                                        bigIndex = bigIndex,
-                                        smallBoard = gameState.boards[bigIndex],
-                                        isPlayable = isPlayable,
-                                        highlightLines = false,
-                                        contentAlpha = 1f,
-                                        lastMove = gameState.lastMove,
-                                        onCellClick = { smallIndex ->
-                                            onCellClick(bigIndex, smallIndex)
-                                        },
-                                        allowedCell = if (stepIndex == 2) 8 to 0 else null
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+            Box(modifier = Modifier.size(boardSide)) {
+                UltimateBoardGrid(
+                    gameState = gameState,
+                    isBigBoxPlayable = { bigIndex ->
+                        val canPlayHere =
+                            (stepIndex == 2 && bigIndex == 8) ||
+                                (stepIndex == 5 && bigIndex == 7)
+                        canPlayHere && gameState.isBoardPlayable(bigIndex)
+                    },
+                    boxContentAlpha = { _, _ -> 1f },
+                    onCellClick = ::onCellClick,
+                    allowedCell = if (stepIndex == 2) 8 to 0 else null,
+                    modifier = Modifier.fillMaxSize()
+                )
 
                 TutorialOverlay(
                     target = tutorialStep.target,
@@ -451,9 +412,8 @@ internal fun TutorialGameScreen(
                         when (tutorialStep.action) {
                             TutorialAction.NEXT -> progress.onStepChange(stepIndex + 1)
                             TutorialAction.LESSON_2 -> onMoveToLesson2()
-                            TutorialAction.LESSON_3 -> Unit
                             TutorialAction.MAIN_MENU -> onBackToHome()
-                            null -> Unit
+                            TutorialAction.LESSON_3, null -> Unit
                         }
                     }
                 )
@@ -461,98 +421,32 @@ internal fun TutorialGameScreen(
         }
     }
 
-    val topBarContent: @Composable () -> Unit = {
-        GameTopBar(
-            isLive = true,
-            timeControlLabel = "Lesson 1",
-            onExitToMenu = onBackToHome
-        )
-    }
-    val playerOBar: @Composable () -> Unit = {
-        PlayerBar(
-            label = "Computer",
-            symbol = "O",
-            score = gameState.oScore,
-            color = OColor,
-            onLightColor = OOnLightColor,
-            timeSecondsProvider = { null },
-            isActive = gameState.currentPlayer == Player.O
-        )
-    }
-    val playerXBar: @Composable () -> Unit = {
-        PlayerBar(
-            label = "You",
-            symbol = "X",
-            score = gameState.xScore,
-            color = XColor,
-            onLightColor = XOnLightColor,
-            timeSecondsProvider = { null },
-            isActive = gameState.currentPlayer == Player.X
-        )
-    }
-    val bottomActionBar: @Composable () -> Unit = {
-        GameActionBar(
-            canGoBack = progress.canGoBack,
-            canGoForward = progress.canGoForward,
-            canReopenResult = false,
-            onNewClick = progress.onReset,
-            onBackClick = progress.onBack,
-            onForwardClick = progress.onForward
-        )
-    }
-
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(BgGradient)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 6.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        val isLandscapeCompact = maxWidth > maxHeight * 1.1f
-        if (isLandscapeCompact) {
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                boardContent(Modifier.weight(1f).fillMaxHeight())
-                Column(
-                    modifier = Modifier
-                        .widthIn(min = 240.dp, max = 360.dp)
-                        .weight(0.85f)
-                        .fillMaxHeight()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    topBarContent()
-                    playerOBar()
-                    playerXBar()
-                    bottomActionBar()
-                }
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = MAX_CONTENT_WIDTH_DP.dp)
-                    .fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                topBarContent()
-                playerOBar()
-                boardContent(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                )
-                playerXBar()
-                bottomActionBar()
-            }
+    MatchScreenScaffold(
+        topBar = {
+            GameTopBar(
+                isLive = true,
+                timeControlLabel = "Lesson 1",
+                onExitToMenu = onBackToHome
+            )
+        },
+        playerOBar = {
+            TutorialPlayerOBar(score = gameState.oScore, isActive = gameState.currentPlayer == Player.O)
+        },
+        boardContent = boardContent,
+        playerXBar = {
+            TutorialPlayerXBar(score = gameState.xScore, isActive = gameState.currentPlayer == Player.X)
+        },
+        bottomActionBar = {
+            GameActionBar(
+                canGoBack = progress.canGoBack,
+                canGoForward = progress.canGoForward && (stepIndex != 4 || computerMovePlayed),
+                canReopenResult = false,
+                onNewClick = progress.onReset,
+                onBackClick = progress.onBack,
+                onForwardClick = progress.onForward
+            )
         }
-    }
+    )
 }
 
 @Composable
@@ -574,7 +468,6 @@ internal fun TutorialLesson2Screen(
 
     val tutorialStep = when (stepIndex) {
         0 -> TutorialStep(TutorialTarget.Cell(8, 6), "Play here to capture")
-        1 -> TutorialStep(TutorialTarget.BigBoard(8), "Good job!", TutorialAction.NEXT)
         else -> TutorialStep(TutorialTarget.BigBoard(8), "Good job!", TutorialAction.LESSON_3)
     }
 
@@ -596,62 +489,15 @@ internal fun TutorialLesson2Screen(
         ) {
             val boardSide = minOf(maxWidth, maxHeight)
             Box(modifier = Modifier.size(boardSide)) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color.White.copy(alpha = 0.04f))
-                        .border(1.dp, GlassBorderColor, RoundedCornerShape(14.dp))
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        for (bigRow in 0..2) {
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                for (bigCol in 0..2) {
-                                    val bigIndex = bigRow * 3 + bigCol
-                                    val smallBoard = gameState.boards[bigIndex]
-                                    val isPlayable = stepIndex == 0 &&
-                                        bigIndex == 8 &&
-                                        gameState.isBoardPlayable(bigIndex)
-                                    val contentAlpha by animateFloatAsState(
-                                        targetValue = when {
-                                            smallBoard.status == BoardStatus.DRAW -> 0.35f
-                                            smallBoard.status.isFinished() -> 0.25f
-                                            gameState.isBoardPlayable(bigIndex) -> 1f
-                                            else -> 0.32f
-                                        },
-                                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                                        label = "boxAlpha"
-                                    )
-                                    BigBox(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxHeight(),
-                                        bigIndex = bigIndex,
-                                        smallBoard = smallBoard,
-                                        isPlayable = isPlayable,
-                                        highlightLines = false,
-                                        contentAlpha = contentAlpha,
-                                        lastMove = gameState.lastMove,
-                                        onCellClick = { smallIndex ->
-                                            onTutorialCellClick(bigIndex, smallIndex)
-                                        },
-                                        allowedCell = if (stepIndex == 0) 8 to 6 else null
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                UltimateBoardGrid(
+                    gameState = gameState,
+                    isBigBoxPlayable = { bigIndex ->
+                        stepIndex == 0 && bigIndex == 8 && gameState.isBoardPlayable(bigIndex)
+                    },
+                    onCellClick = ::onTutorialCellClick,
+                    allowedCell = if (stepIndex == 0) 8 to 6 else null,
+                    modifier = Modifier.fillMaxSize()
+                )
 
                 TutorialOverlay(
                     target = tutorialStep.target,
@@ -660,10 +506,8 @@ internal fun TutorialLesson2Screen(
                     action = tutorialStep.action,
                     cardPlacement = TutorialCardPlacement.LESSON_2_BELOW_BOARD,
                     onAction = {
-                        when (tutorialStep.action) {
-                            TutorialAction.NEXT -> progress.onStepChange(2)
-                            TutorialAction.LESSON_3 -> onMoveToLesson3()
-                            else -> Unit
+                        if (tutorialStep.action == TutorialAction.LESSON_3) {
+                            onMoveToLesson3()
                         }
                     }
                 )
@@ -671,104 +515,33 @@ internal fun TutorialLesson2Screen(
         }
     }
 
-    val topBarContent: @Composable () -> Unit = {
-        GameTopBar(
-            isLive = true,
-            timeControlLabel = "Lesson 2",
-            onExitToMenu = onBackToHome
-        )
-    }
-    val playerOBar: @Composable () -> Unit = {
-        PlayerBar(
-            label = "Computer",
-            symbol = "O",
-            score = gameState.oScore,
-            color = OColor,
-            onLightColor = OOnLightColor,
-            timeSecondsProvider = { null },
-            isActive = gameState.currentPlayer == Player.O
-        )
-    }
-    val playerXBar: @Composable () -> Unit = {
-        PlayerBar(
-            label = "You",
-            symbol = "X",
-            score = gameState.xScore,
-            color = XColor,
-            onLightColor = XOnLightColor,
-            timeSecondsProvider = { null },
-            isActive = gameState.currentPlayer == Player.X
-        )
-    }
-    val bottomActionBar: @Composable () -> Unit = {
-        GameActionBar(
-            canGoBack = progress.canGoBack,
-            canGoForward = progress.canGoForward,
-            canReopenResult = false,
-            onNewClick = progress.onReset,
-            onBackClick = progress.onBack,
-            onForwardClick = progress.onForward
-        )
-    }
-
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(BgGradient)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 6.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        val isLandscapeCompact = maxWidth > maxHeight * 1.1f
-        if (isLandscapeCompact) {
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                boardContent(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .zIndex(1f)
-                )
-                Column(
-                    modifier = Modifier
-                        .widthIn(min = 240.dp, max = 360.dp)
-                        .weight(0.85f)
-                        .fillMaxHeight()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    topBarContent()
-                    playerOBar()
-                    playerXBar()
-                    bottomActionBar()
-                }
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = MAX_CONTENT_WIDTH_DP.dp)
-                    .fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                topBarContent()
-                playerOBar()
-                boardContent(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .zIndex(1f)
-                )
-                playerXBar()
-                bottomActionBar()
-            }
+    MatchScreenScaffold(
+        topBar = {
+            GameTopBar(
+                isLive = true,
+                timeControlLabel = "Lesson 2",
+                onExitToMenu = onBackToHome
+            )
+        },
+        playerOBar = {
+            TutorialPlayerOBar(score = gameState.oScore, isActive = gameState.currentPlayer == Player.O)
+        },
+        boardContent = boardContent,
+        boardModifier = Modifier.zIndex(1f),
+        playerXBar = {
+            TutorialPlayerXBar(score = gameState.xScore, isActive = gameState.currentPlayer == Player.X)
+        },
+        bottomActionBar = {
+            GameActionBar(
+                canGoBack = progress.canGoBack,
+                canGoForward = progress.canGoForward,
+                canReopenResult = false,
+                onNewClick = progress.onReset,
+                onBackClick = progress.onBack,
+                onForwardClick = progress.onForward
+            )
         }
-    }
+    )
 }
 
 @Composable
@@ -815,75 +588,29 @@ internal fun TutorialLesson3Screen(
         ) {
             val boardSide = minOf(maxWidth, maxHeight)
             Box(modifier = Modifier.size(boardSide)) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color.White.copy(alpha = 0.04f))
-                        .border(1.dp, GlassBorderColor, RoundedCornerShape(14.dp))
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        for (bigRow in 0..2) {
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                for (bigCol in 0..2) {
-                                    val bigIndex = bigRow * 3 + bigCol
-                                    val smallBoard = gameState.boards[bigIndex]
-                                    val isPlayable = stepIndex == 0 &&
-                                        bigIndex == 6 &&
-                                        gameState.isBoardPlayable(bigIndex)
-                                    val contentAlpha by animateFloatAsState(
-                                        targetValue = when {
-                                            smallBoard.status == BoardStatus.DRAW -> 0.35f
-                                            smallBoard.status.isFinished() -> 0.25f
-                                            gameState.isBoardPlayable(bigIndex) -> 1f
-                                            else -> 0.32f
-                                        },
-                                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                                        label = "lesson3BoxAlpha"
-                                    )
-                                    BigBox(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxHeight(),
-                                        bigIndex = bigIndex,
-                                        smallBoard = smallBoard,
-                                        isPlayable = isPlayable,
-                                        highlightLines = false,
-                                        contentAlpha = contentAlpha,
-                                        lastMove = gameState.lastMove,
-                                        onCellClick = { smallIndex ->
-                                            onTutorialCellClick(bigIndex, smallIndex)
-                                        },
-                                        allowedCell = if (stepIndex == 0) 6 to 0 else null
-                                    )
+                UltimateBoardGrid(
+                    gameState = gameState,
+                    isBigBoxPlayable = { bigIndex ->
+                        stepIndex == 0 && bigIndex == 6 && gameState.isBoardPlayable(bigIndex)
+                    },
+                    onCellClick = ::onTutorialCellClick,
+                    allowedCell = if (stepIndex == 0) 6 to 0 else null,
+                    modifier = Modifier.fillMaxSize(),
+                    overlay = {
+                        if (stepIndex > 0 && winningLine != null) {
+                            WinningSlashOverlay(
+                                winningLine = winningLine,
+                                winnerColor = XColor,
+                                onAnimationFinished = {
+                                    if (!hasShownWinDialogOnce) {
+                                        showWinDialog = true
+                                        hasShownWinDialogOnce = true
+                                    }
                                 }
-                            }
+                            )
                         }
                     }
-
-                    if (stepIndex > 0 && winningLine != null) {
-                        WinningSlashOverlay(
-                            winningLine = winningLine,
-                            winnerColor = XColor,
-                            onAnimationFinished = {
-                                if (!hasShownWinDialogOnce) {
-                                    showWinDialog = true
-                                    hasShownWinDialogOnce = true
-                                }
-                            }
-                        )
-                    }
-                }
+                )
 
                 if (stepIndex == 0) {
                     TutorialOverlay(
@@ -899,104 +626,41 @@ internal fun TutorialLesson3Screen(
         }
     }
 
-    val topBarContent: @Composable () -> Unit = {
-        GameTopBar(
-            isLive = true,
-            timeControlLabel = "Lesson 3",
-            onExitToMenu = onBackToHome
-        )
-    }
-    val playerOBar: @Composable () -> Unit = {
-        PlayerBar(
-            label = "Computer",
-            symbol = "O",
-            score = gameState.oScore,
-            color = OColor,
-            onLightColor = OOnLightColor,
-            timeSecondsProvider = { null },
-            isActive = gameState.currentPlayer == Player.O
-        )
-    }
-    val playerXBar: @Composable () -> Unit = {
-        PlayerBar(
-            label = "You",
-            symbol = "X",
-            score = gameState.xScore,
-            color = XColor,
-            onLightColor = XOnLightColor,
-            timeSecondsProvider = { null },
-            isActive = gameState.currentPlayer == Player.X
-        )
-    }
-    val bottomActionBar: @Composable () -> Unit = {
-        GameActionBar(
-            canGoBack = progress.canGoBack,
-            canGoForward = progress.canGoForward,
-            canReopenResult = false,
-            onNewClick = progress.onReset,
-            onBackClick = progress.onBack,
-            onForwardClick = progress.onForward
-        )
-    }
+    val canReopenResult = stepIndex > 0 && gameState.gameResult == GameResult.WON_X && !showWinDialog
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(BgGradient)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 6.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        val isLandscapeCompact = maxWidth > maxHeight * 1.1f
-        if (isLandscapeCompact) {
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                boardContent(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .zIndex(1f)
-                )
-                Column(
-                    modifier = Modifier
-                        .widthIn(min = 240.dp, max = 360.dp)
-                        .weight(0.85f)
-                        .fillMaxHeight()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    topBarContent()
-                    playerOBar()
-                    playerXBar()
-                    bottomActionBar()
+    MatchScreenScaffold(
+        topBar = {
+            GameTopBar(
+                isLive = true,
+                timeControlLabel = "Lesson 3",
+                onExitToMenu = onBackToHome
+            )
+        },
+        playerOBar = {
+            TutorialPlayerOBar(score = gameState.oScore, isActive = gameState.currentPlayer == Player.O)
+        },
+        boardContent = boardContent,
+        boardModifier = Modifier.zIndex(1f),
+        playerXBar = {
+            TutorialPlayerXBar(score = gameState.xScore, isActive = gameState.currentPlayer == Player.X)
+        },
+        bottomActionBar = {
+            GameActionBar(
+                canGoBack = progress.canGoBack,
+                canGoForward = progress.canGoForward,
+                canReopenResult = canReopenResult,
+                onNewClick = progress.onReset,
+                onBackClick = progress.onBack,
+                onForwardClick = {
+                    if (progress.canGoForward) {
+                        progress.onForward()
+                    } else if (canReopenResult) {
+                        showWinDialog = true
+                    }
                 }
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = MAX_CONTENT_WIDTH_DP.dp)
-                    .fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                topBarContent()
-                playerOBar()
-                boardContent(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .zIndex(1f)
-                )
-                playerXBar()
-                bottomActionBar()
-            }
+            )
         }
-    }
+    )
 
     if (showWinDialog && stepIndex > 0 && gameState.gameResult == GameResult.WON_X) {
         GameOverDialog(
@@ -1103,61 +767,23 @@ internal fun TutorialLesson4Screen(
         ) {
             val boardSide = minOf(maxWidth, maxHeight)
             Box(modifier = Modifier.size(boardSide)) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color.White.copy(alpha = 0.04f))
-                        .border(1.dp, GlassBorderColor, RoundedCornerShape(14.dp))
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        for (bigRow in 0..2) {
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                for (bigCol in 0..2) {
-                                    val bigIndex = bigRow * 3 + bigCol
-                                    val smallBoard = gameState.boards[bigIndex]
-                                    val isPlayable = stepIndex == 4 &&
-                                            gameState.isBoardPlayable(bigIndex)
-                                    val contentAlpha by animateFloatAsState(
-                                        targetValue = when {
-                                            stepIndex == 1 && bigIndex == 8 -> 1f
-                                            smallBoard.status == BoardStatus.DRAW -> 0.35f
-                                            smallBoard.status.isFinished() -> 0.25f
-                                            gameState.isBoardPlayable(bigIndex) -> 1f
-                                            else -> 0.32f
-                                        },
-                                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                                        label = "lesson4BoxAlpha"
-                                    )
-                                    BigBox(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxHeight(),
-                                        bigIndex = bigIndex,
-                                        smallBoard = smallBoard,
-                                        isPlayable = isPlayable,
-                                        highlightLines = false,
-                                        contentAlpha = contentAlpha,
-                                        lastMove = gameState.lastMove,
-                                        onCellClick = { smallIndex ->
-                                            onTutorialCellClick(bigIndex, smallIndex)
-                                        }
-                                    )
-                                }
-                            }
+                UltimateBoardGrid(
+                    gameState = gameState,
+                    isBigBoxPlayable = { bigIndex ->
+                        stepIndex == 4 && gameState.isBoardPlayable(bigIndex)
+                    },
+                    boxContentAlpha = { bigIndex, smallBoard ->
+                        when {
+                            stepIndex == 1 && bigIndex == 8 -> 1f
+                            smallBoard.status == BoardStatus.DRAW -> 0.35f
+                            smallBoard.status.isFinished() -> 0.25f
+                            gameState.isBoardPlayable(bigIndex) -> 1f
+                            else -> 0.32f
                         }
-                    }
-                }
+                    },
+                    onCellClick = ::onTutorialCellClick,
+                    modifier = Modifier.fillMaxSize()
+                )
 
                 when (stepIndex) {
                     0 -> TutorialOverlay(
@@ -1205,24 +831,6 @@ internal fun TutorialLesson4Screen(
         }
     }
 
-    val topBarContent: @Composable () -> Unit = {
-        GameTopBar(
-            isLive = true,
-            timeControlLabel = "Lesson 4",
-            onExitToMenu = onBackToHome
-        )
-    }
-    val playerOBar: @Composable () -> Unit = {
-        PlayerBar(
-            label = "Computer",
-            symbol = "O",
-            score = gameState.oScore,
-            color = OColor,
-            onLightColor = OOnLightColor,
-            timeSecondsProvider = { null },
-            isActive = gameState.currentPlayer == Player.O
-        )
-    }
     val freeMoveBanner: @Composable () -> Unit = {
         if (stepIndex in 3..4) {
             Box(
@@ -1241,89 +849,36 @@ internal fun TutorialLesson4Screen(
             }
         }
     }
-    val playerXBar: @Composable () -> Unit = {
-        PlayerBar(
-            label = "You",
-            symbol = "X",
-            score = gameState.xScore,
-            color = XColor,
-            onLightColor = XOnLightColor,
-            timeSecondsProvider = { null },
-            isActive = gameState.currentPlayer == Player.X
-        )
-    }
-    val bottomActionBar: @Composable () -> Unit = {
-        GameActionBar(
-            canGoBack = progress.canGoBack,
-            canGoForward = progress.canGoForward,
-            canReopenResult = false,
-            onNewClick = progress.onReset,
-            onBackClick = progress.onBack,
-            onForwardClick = progress.onForward
-        )
-    }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(BgGradient)
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 6.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            val isLandscapeCompact = maxWidth > maxHeight * 1.1f
-            if (isLandscapeCompact) {
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    boardContent(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .zIndex(1f)
-                    )
-                    Column(
-                        modifier = Modifier
-                            .widthIn(min = 240.dp, max = 360.dp)
-                            .weight(0.85f)
-                            .fillMaxHeight()
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.SpaceBetween,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        topBarContent()
-                        playerOBar()
-                        freeMoveBanner()
-                        playerXBar()
-                        bottomActionBar()
-                    }
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .widthIn(max = MAX_CONTENT_WIDTH_DP.dp)
-                        .fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    topBarContent()
-                    playerOBar()
-                    freeMoveBanner()
-                    boardContent(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .zIndex(1f)
-                    )
-                    playerXBar()
-                    bottomActionBar()
-                }
+        MatchScreenScaffold(
+            topBar = {
+                GameTopBar(
+                    isLive = true,
+                    timeControlLabel = "Lesson 4",
+                    onExitToMenu = onBackToHome
+                )
+            },
+            playerOBar = {
+                TutorialPlayerOBar(score = gameState.oScore, isActive = gameState.currentPlayer == Player.O)
+            },
+            middleBanner = freeMoveBanner,
+            boardContent = boardContent,
+            boardModifier = Modifier.zIndex(1f),
+            playerXBar = {
+                TutorialPlayerXBar(score = gameState.xScore, isActive = gameState.currentPlayer == Player.X)
+            },
+            bottomActionBar = {
+                GameActionBar(
+                    canGoBack = progress.canGoBack,
+                    canGoForward = progress.canGoForward,
+                    canReopenResult = false,
+                    onNewClick = progress.onReset,
+                    onBackClick = progress.onBack,
+                    onForwardClick = progress.onForward
+                )
             }
-        }
+        )
 
         if (stepIndex == 3) {
             Box(
@@ -1332,8 +887,9 @@ internal fun TutorialLesson4Screen(
                     .background(Color.Black.copy(alpha = 0.65f))
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 140.dp),
-                contentAlignment = Alignment.TopCenter
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -1385,6 +941,32 @@ internal fun TutorialLesson4Screen(
             }
         }
     }
+}
+
+@Composable
+private fun TutorialPlayerOBar(score: Int, isActive: Boolean) {
+    PlayerBar(
+        label = "Computer",
+        symbol = "O",
+        score = score,
+        color = OColor,
+        onLightColor = OOnLightColor,
+        timeSecondsProvider = { null },
+        isActive = isActive
+    )
+}
+
+@Composable
+private fun TutorialPlayerXBar(score: Int, isActive: Boolean) {
+    PlayerBar(
+        label = "You",
+        symbol = "X",
+        score = score,
+        color = XColor,
+        onLightColor = XOnLightColor,
+        timeSecondsProvider = { null },
+        isActive = isActive
+    )
 }
 
 
@@ -1689,3 +1271,4 @@ private fun pointOnRect(rect: Rect, toward: Offset): Offset {
     val scale = minOf(scaleX, scaleY)
     return Offset(center.x + dx * scale, center.y + dy * scale)
 }
+

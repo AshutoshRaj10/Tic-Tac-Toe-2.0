@@ -1,11 +1,10 @@
-package com.ashutosh.tictactoe2
+﻿package com.aajmove.tictactoe2
 
 import android.os.SystemClock
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -20,14 +19,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -357,75 +351,33 @@ fun GameScreen(
             contentAlignment = Alignment.Center
         ) {
             val boardSide = minOf(maxWidth, maxHeight)
-            Box(
-                modifier = Modifier
-                    .size(boardSide)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White.copy(alpha = 0.04f))
-                    .border(1.dp, GlassBorderColor, RoundedCornerShape(14.dp))
-                    .padding(4.dp)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    for (bigRow in 0..2) {
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            for (bigCol in 0..2) {
-                                val bigIndex = bigRow * 3 + bigCol
-                                val smallBoard = displayedState.boards[bigIndex]
-                                val isPlayable = isLive && timeoutWinner == null && displayedState.isBoardPlayable(bigIndex)
-
-                                val contentAlpha by animateFloatAsState(
-                                    targetValue = when {
-                                        smallBoard.status == BoardStatus.DRAW -> 0.35f
-                                        smallBoard.status.isFinished() -> 0.25f
-                                        displayedState.isBoardPlayable(bigIndex) -> 1f
-                                        else -> 0.32f
-                                    },
-                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                                    label = "boxAlpha"
-                                )
-
-                                val highlightLines = timeoutWinner == null &&
-                                    displayedState.isBoardPlayable(bigIndex) &&
-                                    safeViewIndex > 0
-
-                                BigBox(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight(),
-                                    bigIndex = bigIndex,
-                                    smallBoard = smallBoard,
-                                    isPlayable = isPlayable,
-                                    highlightLines = highlightLines,
-                                    contentAlpha = contentAlpha,
-                                    lastMove = displayedState.lastMove,
-                                    onCellClick = { smallIndex -> onCellClick(bigIndex, smallIndex) }
-                                )
+            UltimateBoardGrid(
+                gameState = displayedState,
+                isBigBoxPlayable = { bigIndex ->
+                    isLive && timeoutWinner == null && displayedState.isBoardPlayable(bigIndex)
+                },
+                highlightLines = { bigIndex ->
+                    timeoutWinner == null &&
+                        displayedState.isBoardPlayable(bigIndex) &&
+                        safeViewIndex > 0
+                },
+                onCellClick = ::onCellClick,
+                modifier = Modifier.size(boardSide),
+                overlay = {
+                    if (winningLine != null && winner != null) {
+                        WinningSlashOverlay(
+                            winningLine = winningLine,
+                            winnerColor = if (winner == Player.X) XColor else OColor,
+                            onAnimationFinished = {
+                                if (!hasShownWinDialogOnce) {
+                                    showWinDialog = true
+                                    hasShownWinDialogOnce = true
+                                }
                             }
-                        }
+                        )
                     }
                 }
-
-                if (winningLine != null && winner != null) {
-                    WinningSlashOverlay(
-                        winningLine = winningLine,
-                        winnerColor = if (winner == Player.X) XColor else OColor,
-                        onAnimationFinished = {
-                            if (!hasShownWinDialogOnce) {
-                                showWinDialog = true
-                                hasShownWinDialogOnce = true
-                            }
-                        }
-                    )
-                }
-            }
+            )
         }
     }
 
@@ -446,65 +398,14 @@ fun GameScreen(
         )
     }
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(BgGradient)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 6.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        val isLandscapeCompact = maxWidth > maxHeight * 1.1f
-
-        if (isLandscapeCompact) {
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                boardContent(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
-                Column(
-                    modifier = Modifier
-                        .widthIn(min = 240.dp, max = 360.dp)
-                        .weight(0.85f)
-                        .fillMaxHeight()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    topBarContent()
-                    playerOBar()
-                    statusBanner()
-                    playerXBar()
-                    bottomActionBar()
-                }
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = MAX_CONTENT_WIDTH_DP.dp)
-                    .fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                topBarContent()
-                playerOBar()
-                statusBanner()
-                boardContent(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                )
-                playerXBar()
-                bottomActionBar()
-            }
-        }
-    }
+    MatchScreenScaffold(
+        topBar = topBarContent,
+        playerOBar = playerOBar,
+        middleBanner = statusBanner,
+        boardContent = boardContent,
+        playerXBar = playerXBar,
+        bottomActionBar = bottomActionBar
+    )
 
     if (showResetDialog) {
         ConfirmActionDialog(
@@ -1053,3 +954,4 @@ fun BigBox(
         }
     }
 }
+
